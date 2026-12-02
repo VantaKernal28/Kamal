@@ -3,8 +3,12 @@ package com.music.bitchord.ui.navigation
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
 import com.music.bitchord.data.model.HomeShelf
-import com.music.bitchord.ui.screens.SettingsCategory
-import com.music.bitchord.ui.screens.SettingsChoiceKind
+
+const val CACHE_FOLDER_BROWSE_ID = "local:cache"
+
+enum class SettingsCategory { ACCOUNT, PLAYBACK, APPEARANCE, SOURCES, STORAGE, ABOUT }
+
+enum class SettingsChoiceKind { AUDIO_QUALITY, THEME, FONT }
 
 /**
  * A page pushed over the tabs: Settings and every page under it, and the

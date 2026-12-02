@@ -1,6 +1,5 @@
 package com.music.bitchord.ui.player
 
-import com.music.bitchord.wear.WearBridge
 import android.content.Context
 import android.database.ContentObserver
 import android.media.AudioManager
@@ -9,12 +8,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasRepository
 import com.music.bitchord.data.listentogether.ListenTogether
@@ -23,18 +17,13 @@ import com.music.bitchord.data.lyrics.LyricsTranslation
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.LastPlayerScreen
-import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.AudioRouting
 import com.music.bitchord.playback.AutoMixVisualFeed
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.bitchord.playback.audio.bitperfect.DacVolume
 import com.music.bitchord.playback.cast.CastController
-import com.music.bitchord.ui.components.backdrop.backdrops.SnapshotBackdrop
-import com.music.bitchord.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
-import com.music.bitchord.ui.components.backdrop.backdrops.snapshotBackdropSource
-import com.music.bitchord.ui.components.isGlassSupported
-import com.music.bitchord.ui.components.menuBackdropFrost
+import com.music.bitchord.wear.WearBridge
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,10 +39,8 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * The phone's answers to [PlayerHost]: AppSettings, the Media3 Canvas decoder,
- * AudioRouting and the music stream's volume, the party, and the lyric
- * translation endpoint — each exactly what the player read directly before it
- * moved into the shared module.
+ * Core Android bridge implementing [PlayerHost] for playback, settings, audio routing,
+ * Watch/Cast output, and lyrics translation without carrying the legacy UI dialogs.
  */
 class AndroidPlayerHost(context: Context) : PlayerHost {
     private val app = context.applicationContext
@@ -63,17 +50,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override val autoMixVisualState get() = AutoMixVisualFeed.state
 
     override fun onAutoMixScrubIntent() = AutoMixVisualFeed.cancel()
-
-    @Composable
-    override fun autoMixIncomingReveal(
-        eased: () -> Float,
-        reducedMotion: () -> Boolean,
-        generation: Long,
-        blur: Boolean,
-    ): Modifier = androidAutoMixIncomingReveal(eased, reducedMotion, generation, blur)
-
-    override val supportsAutoMixCanvas: Boolean get() = true
-
 
     override val settings: PlayerSettingsSource = object : PlayerSettingsSource {
         override val animatedCanvas get() = AppSettings.animatedCanvas
@@ -129,52 +105,21 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     override suspend fun canvasFor(song: Song): CanvasArtwork? = CanvasRepository.canvasFor(song)
 
-    override suspend fun bestPartMs(song: Song): Long? =
-        com.music.bitchord.ui.replay.year.BestParts.startFor(app, song)
-            .takeIf { it.source != com.music.bitchord.ui.replay.year.BestPartStart.Source.FALLBACK }
-            ?.startMs
+    @Composable
+    override fun CanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) = Unit
 
     @Composable
-    override fun CanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) = AndroidCanvasVideo(spec, modifier)
+    override fun rememberRemoteArtworkUrl(song: Song?): String? = song?.thumbnailUrl
 
-    override val musicVideoSupported: Boolean get() = true
-
-    @Composable
-    override fun MusicVideo(videoId: String, fit: Boolean, onRenderedChanged: (Boolean) -> Unit, modifier: Modifier) =
-        AndroidMusicVideo(videoId, fit, onRenderedChanged, modifier)
-
-    override fun showsMusicVideoPicture(videoId: String): Boolean = MusicOnlyPlayback.showsPicture(videoId)
-
-    override val musicVideoAspect: StateFlow<Float> get() = MusicVideoEngine.aspect
-
-    override val musicVideoQuality: StateFlow<MusicVideoQualityUi> get() = MusicVideoEngine.quality
-
-    override fun setMusicVideoQuality(height: Int?) = MusicVideoEngine.setQuality(height)
-
-    @Composable
-    override fun rememberRemoteArtworkUrl(song: Song?): String? =
-        com.music.bitchord.ui.components.rememberRemoteArtworkUrl(song)
-
-    // Lazy, all three: the player is not the first thing the process does, and
-    // none of these objects should be woken for a launch that never opens it.
     override val volume: SystemVolume by lazy { CastAwareVolume(MusicStreamVolume(app), scope) }
 
     @Composable
-    override fun rememberAudioOutputs(): List<AudioOutputDevice> {
-        val outputs = rememberAndroidAudioOutputs()
-        val cast by CastController.state.collectAsStateWithLifecycle()
-        val watch by WearBridge.watchOutput.collectAsStateWithLifecycle()
-        // While a receiver is the speaker no output of this phone is the one
-        // playing, so none of them is lit; the Cast or watch row is.
-        return if (cast.casting || watch.active) outputs.map { it.copy(isActive = false) } else outputs
-    }
+    override fun rememberAudioOutputs(): List<AudioOutputDevice> = emptyList()
 
     @Composable
-    override fun rememberOutputPicker(onOpen: () -> Unit): () -> Unit = rememberAndroidOutputPicker(onOpen)
+    override fun rememberOutputPicker(onOpen: () -> Unit): () -> Unit = onOpen
 
     override fun selectAudioOutput(id: Int?) {
-        // Picking an output of this phone is picking this phone: the receiver
-        // is let go of, and the music carries on here if it was playing.
         if (CastController.state.value.casting) CastController.disconnect(resumeHere = true)
         AudioRouting.select(id)
         WearBridge.leaveWatchOutput()
@@ -189,8 +134,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override fun refreshWatchOutput() = WearBridge.refreshWatchOutput(app)
 
     override fun selectWatchOutput() {
-        // One speaker at a time: a receiver lets go first, quietly, and the
-        // watch picks the queue up from where the phone's player is.
         if (CastController.state.value.casting) CastController.disconnect(resumeHere = false)
         WearBridge.selectWatchOutput()
     }
@@ -229,8 +172,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     ): LyricsRomanizationResult =
         when (val result = LyricsTranslation.romanize(trackId, lines, targetLanguageTag)) {
             is LyricsTranslation.RomanizationResult.Romanized -> LyricsRomanizationResult.Romanized(result.lines)
-            LyricsTranslation.RomanizationResult.AlreadyRomanized -> LyricsRomanizationResult.AlreadyRomanized
-            LyricsTranslation.RomanizationResult.Unavailable -> LyricsRomanizationResult.Unavailable
+            LyricsTranslation.RomanizationResult.AlreadyRomanized -> LyricsTranslationResult.AlreadyRomanized
+            LyricsTranslation.RomanizationResult.Unavailable -> LyricsTranslationResult.Unavailable
         }
 
     override fun showMessage(message: String) {
@@ -245,45 +188,9 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     }
 
     @Composable
-    override fun CastDialog(hazeState: HazeState, onDismiss: () -> Unit) =
-        com.music.bitchord.ui.components.CastDialog(hazeState = hazeState, onDismiss = onDismiss)
-
-    @Composable
-    override fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit) =
-        com.music.bitchord.ui.components.AudioPipelineDialog(
-            hazeState = hazeState,
-            onDismiss = onDismiss,
-            isPlaying = isPlaying,
-        )
-
-    // The ⋯ menu's own material: a still of the player, blurred under each
-    // panel exactly as [menuBackdropFrost] blurs it under the menu. Below
-    // Android 12 there is no RenderEffect to blur it with.
-    @Composable
-    override fun rememberPlayerFrost(): PlayerFrost? {
-        if (!isGlassSupported()) return null
-        val backdrop = rememberSnapshotBackdrop()
-        return remember(backdrop) { BackdropPlayerFrost(backdrop) }
-    }
-
-    // The phone is the platform that can turn picked lyrics into a picture: a
-    // bitmap, a canvas, the gallery and the chooser are all Android's here. The
-    // desktop has no answer to it, so it never sees the pick mode at all.
-    override val lyricsShareAvailable: Boolean get() = true
-
-    @Composable
-    override fun LyricsShareSheet(
-        hazeState: HazeState,
-        request: LyricsShareRequest,
-        onDismiss: () -> Unit,
-    ) = AndroidLyricsShareSheet(hazeState = hazeState, request = request, onDismiss = onDismiss)
+    override fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit) = Unit
 }
 
-/**
- * The output's format line, and whether the track is reaching the DAC
- * bit-perfect. On the exclusive output the format is the one written to
- * the DAC, not the ordinary AudioTrack's, which is idle meanwhile.
- */
 private fun AudioOutputStatus.Snapshot.toOutputFormat(bitPerfect: BitPerfectOutput.Status): OutputFormatUi {
     val encoding = if (bitPerfect.active) "${bitPerfect.outputBits}-bit PCM" else AudioOutputStatus.encodingLabel(this)
     val rate = (if (bitPerfect.active) bitPerfect.sampleRateHz else actualSampleRateHz)?.takeIf { it > 0 }
@@ -308,11 +215,6 @@ private fun ListenTogether.State.toPartyUi() = PartyUi(
     code = code,
 )
 
-/**
- * The volume bar's level: the receiver's while the music is on one, the DAC's
- * own while direct USB output drives it, the music stream's otherwise. The two are different numbers on different devices, and
- * the bar must never show one while moving the other.
- */
 private class CastAwareVolume(
     private val system: SystemVolume,
     scope: CoroutineScope,
@@ -327,13 +229,10 @@ private class CastAwareVolume(
         when {
             casting -> receiver
             watch.active -> watch.volume
-            // Direct USB: the music stream no longer reaches the DAC, so its
-            // own hardware volume is the only one that means anything.
             dac != null -> dac
             else -> phone
         }
-    }
-        .stateIn(scope, SharingStarted.Eagerly, system.level.value)
+    }.stateIn(scope, SharingStarted.Eagerly, system.level.value)
 
     override fun set(level: Float) {
         when {
@@ -347,11 +246,7 @@ private class CastAwareVolume(
     override fun refresh() = system.refresh()
 }
 
-/**
- * The music stream's volume. Hardware keys and the system panel change it
- * behind the app's back, so Settings is watched and the level follows.
- */
-private class MusicStreamVolume(private val context: Context) : SystemVolume {
+private class MusicStreamVolume(context: Context) : SystemVolume {
     private val manager = context.getSystemService(AudioManager::class.java)
     private val _level = MutableStateFlow(read())
     override val level: StateFlow<Float> = _level.asStateFlow()
@@ -378,15 +273,4 @@ private class MusicStreamVolume(private val context: Context) : SystemVolume {
     override fun refresh() {
         _level.value = read()
     }
-}
-
-private class BackdropPlayerFrost(private val backdrop: SnapshotBackdrop) : PlayerFrost {
-    @Composable
-    override fun Modifier.frostSource(): Modifier = snapshotBackdropSource(backdrop)
-
-    override fun capture() = backdrop.capture()
-
-    override fun release() = backdrop.release()
-
-    override fun Modifier.frostPanel(shape: Shape, fill: Color): Modifier = menuBackdropFrost(backdrop, shape, fill)
 }
