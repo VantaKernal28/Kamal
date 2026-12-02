@@ -172,8 +172,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     ): LyricsRomanizationResult =
         when (val result = LyricsTranslation.romanize(trackId, lines, targetLanguageTag)) {
             is LyricsTranslation.RomanizationResult.Romanized -> LyricsRomanizationResult.Romanized(result.lines)
-            LyricsTranslation.RomanizationResult.AlreadyRomanized -> LyricsTranslationResult.AlreadyRomanized
-            LyricsTranslation.RomanizationResult.Unavailable -> LyricsTranslationResult.Unavailable
+            LyricsTranslation.RomanizationResult.AlreadyRomanized -> LyricsRomanizationResult.AlreadyRomanized
+            LyricsTranslation.RomanizationResult.Unavailable -> LyricsRomanizationResult.Unavailable
         }
 
     override fun showMessage(message: String) {
