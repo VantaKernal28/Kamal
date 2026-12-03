@@ -14,7 +14,10 @@ import (
 	"time"
 )
 
-const SupportEmail = "kamalmusic.support@gmail.com"
+const (
+	SupportEmail = "kamalmusic.support@gmail.com"
+	LogoURL      = "https://raw.githubusercontent.com/VantaKernal28/Kamal/main/Logo.png"
+)
 
 type Config struct {
 	Host  string
@@ -88,42 +91,53 @@ func BuildMessage(fromAddr, toAddr, displayName, event string) (subject string, 
 func BuildEmailHTML(recipientEmail, displayName string, isSignUp bool) string {
 	safeName := html.EscapeString(displayName)
 	safeEmail := html.EscapeString(recipientEmail)
+	badge := "NEW SIGN-IN"
 	heading := "Welcome back to Kamal, " + safeName
-	lead := fmt.Sprintf("We noticed a new sign-in to your Kamal profile (%s). Jump right back into your rotation.", safeEmail)
+	lead := "We noticed a fresh sign-in to your Kamal account. Your sessions and preferences are ready where you left them."
 	if isSignUp {
+		badge = "NEW ACCOUNT CREATED"
 		heading = "Welcome to Kamal, " + safeName
-		lead = fmt.Sprintf("Your Kamal profile (%s) is now active. Thank you for joining an ad-free, lavender-crafted music listening experience.", safeEmail)
+		lead = "Your Kamal profile is ready. Step into an ad-free, lavender-crafted YouTube Music and Spotify listening experience."
 	}
 
 	return fmt.Sprintf(`<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;padding:32px 16px;background-color:#090612;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#F5F3FF;">
-  <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" style="max-width:520px;margin:0 auto;background-color:#130E24;border:1px solid #2E244D;border-radius:20px;overflow:hidden;">
+<body style="margin:0;padding:36px 16px;background-color:#090612;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#F5F3FF;">
+  <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" style="max-width:540px;margin:0 auto;background-color:#120D22;border:1px solid #322656;border-radius:24px;overflow:hidden;">
     <tr>
-      <td style="padding:32px 28px 18px;text-align:center;background:linear-gradient(135deg,#1D1438 0%%,#0E091B 100%%);">
-        <div style="font-size:32px;font-weight:800;letter-spacing:-0.6px;color:#A78BFA;">Kamal</div>
-        <div style="margin-top:6px;font-size:11px;letter-spacing:1.8px;text-transform:uppercase;color:#9F96B8;">Audio Client</div>
+      <td style="padding:36px 32px 24px;text-align:center;background:radial-gradient(circle at 50%% 20%%,#2D1B59 0%%,#120D22 75%%);border-bottom:1px solid #261D42;">
+        <img src="%s" alt="Kamal" width="168" style="display:block;margin:0 auto 14px;max-width:168px;height:auto;" />
+        <span style="display:inline-block;padding:5px 14px;border-radius:999px;background-color:#221840;border:1px solid #4A3880;font-size:10.5px;font-weight:700;letter-spacing:1.6px;color:#C4B5FD;">%s</span>
       </td>
     </tr>
     <tr>
-      <td style="padding:26px 28px;">
-        <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#FFFFFF;">%s</h1>
-        <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#C9C1E0;">%s</p>
-        <div style="padding:14px 16px;border-radius:12px;background-color:#1B1433;border:1px solid #35295B;font-size:13px;line-height:1.55;color:#B5ACCF;">
-          <strong style="color:#EDE9FE;">Notice &amp; Restrictions:</strong> Kamal is currently under active development. Any attempt to reverse-engineer or modify this application to bypass upstream provider restrictions is strictly prohibited.
+      <td style="padding:30px 32px 24px;">
+        <h1 style="margin:0 0 12px;font-size:24px;line-height:1.3;font-weight:700;color:#FFFFFF;">%s</h1>
+        <p style="margin:0 0 22px;font-size:15px;line-height:1.65;color:#C8C0DF;">%s</p>
+        <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" style="margin-bottom:22px;background-color:#19122E;border:1px solid #2E234E;border-radius:16px;">
+          <tr>
+            <td style="padding:16px 18px;font-size:13px;line-height:1.7;color:#B5ACCF;">
+              <div><strong style="color:#EDE9FE;">Account Email:</strong> <span style="color:#FFFFFF;">%s</span></div>
+              <div><strong style="color:#EDE9FE;">Kamal Support Email:</strong> <a href="mailto:%s" style="color:#C4B5FD;text-decoration:none;">%s</a></div>
+            </td>
+          </tr>
+        </table>
+        <div style="padding:15px 18px;border-radius:14px;background-color:#1A1330;border:1px solid #3A2C63;font-size:12.5px;line-height:1.6;color:#B5ACCF;">
+          <div style="font-size:11px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:#C4B5FD;margin-bottom:6px;">Developer Notice &amp; Restrictions</div>
+          Kamal is currently under active development. Any attempt to reverse-engineer or modify this application to bypass upstream provider restrictions is strictly prohibited.
         </div>
       </td>
     </tr>
     <tr>
-      <td style="padding:18px 28px 26px;border-top:1px solid #282040;font-size:12px;line-height:1.6;color:#8E84AA;">
-        <div>If this activity wasn&rsquo;t you, contact support immediately at <a href="mailto:%s" style="color:#C4B5FD;text-decoration:none;">%s</a>.</div>
-        <div style="margin-top:8px;">&copy; Kamal &middot; Independent Third-Party Music Client</div>
+      <td style="padding:20px 32px 28px;background-color:#0E0A1A;border-top:1px solid #261D42;font-size:12px;line-height:1.65;color:#8E84AA;">
+        <div>If this sign-in wasn&rsquo;t made by you, please secure your device and contact Kamal Support immediately at <a href="mailto:%s" style="color:#C4B5FD;text-decoration:none;">%s</a>.</div>
+        <div style="margin-top:10px;color:#6E648C;">&copy; Kamal &middot; Independent Third-Party Music Client &middot; Not affiliated with Google LLC, YouTube Music, or Spotify AB.</div>
       </td>
     </tr>
   </table>
 </body>
-</html>`, heading, lead, SupportEmail, SupportEmail)
+</html>`, LogoURL, badge, heading, lead, safeEmail, SupportEmail, SupportEmail, SupportEmail, SupportEmail)
 }
 
 func SendWelcomeEmail(cfg Config, toEmail, displayName, event string) error {

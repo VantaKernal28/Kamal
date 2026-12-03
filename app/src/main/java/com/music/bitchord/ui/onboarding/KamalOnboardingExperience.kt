@@ -1,11 +1,9 @@
 package com.music.bitchord.ui.onboarding
 
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -87,12 +85,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -100,10 +96,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
@@ -119,7 +112,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
 import com.music.bitchord.auth.CapturedSession
@@ -130,9 +122,7 @@ import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.auth.YtMusicLoginScreen
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.ic_google_g
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 private enum class AuthFlowStep {
     LAUNCH,
@@ -147,11 +137,15 @@ private val SmoothEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
  * Unified Launch, Warning, Auth Gate, Log In, and Sign Up experience:
- * - [LoopingLavenderBackground] stays mounted continuously with zero ExoPlayer stutters.
- * - All animated opacities/offsets/scales are read inside `drawBehind` and `graphicsLayer`
- *   lambdas so transitions run smoothly without per-frame recompositions.
- * - The Back button and persistent `kamal_lavender.png` wordmark remain anchored at the
- *   top without fading out when switching between Log In and Sign Up.
+ * - [AuthFlowStep.LAUNCH]: Plays `garden_kamal_grow.mp4` (`0..3364ms`), cuts seamlessly
+ *   into looping `garden_kamal_visit.mp4` (butterfly), and reveals the Start button.
+ * - [AuthFlowStep.WARNING]: On Start, plays the second half of `garden_kamal_grow.mp4`
+ *   (`3364..5997ms`) while fading the background smoothly to black and revealing the
+ *   developer notice + Continue underneath the centered Kamal wordmark.
+ * - [AuthFlowStep.AUTH_GATE] <-> [AuthFlowStep.LOGIN]/[AuthFlowStep.SIGN_UP]:
+ *   The lavender gradient returns with the persistent `kamal_lavender.png` wordmark
+ *   which smoothly moves/scales into the top header (alongside a persistent Back button)
+ *   and centers back when returning.
  */
 @Composable
 fun KamalOnboardingExperience(
@@ -169,19 +163,11 @@ fun KamalOnboardingExperience(
     var previousStep by remember { mutableStateOf(AuthFlowStep.LAUNCH) }
     var googleSheetOpen by remember { mutableStateOf(false) }
     var forgotPasswordOpen by remember { mutableStateOf(false) }
-    var googleButtonBounds by remember { mutableStateOf<Rect?>(null) }
 
-    // Persistent Sony-inspired launch formation values
-    val logoAlpha = remember { Animatable(0f) }
-    val logoFormationScale = remember { Animatable(1.24f) }
-    val logoBlurProgress = remember { Animatable(1f) }
-    val logoFormationOffsetY = remember { Animatable(22f) }
-    val auraAlpha = remember { Animatable(0f) }
-    val auraScale = remember { Animatable(0.6f) }
-    var blurActive by remember { mutableStateOf(true) }
     var showStartButton by remember { mutableStateOf(false) }
+    var recedeFinished by remember { mutableStateOf(false) }
 
-    // Shared form state so switching Log In <-> Sign Up feels continuous
+    // Shared form state
     var formName by rememberSaveable { mutableStateOf(initialName) }
     var formEmail by rememberSaveable { mutableStateOf("") }
     var formPassword by rememberSaveable { mutableStateOf("") }
@@ -193,35 +179,22 @@ fun KamalOnboardingExperience(
     fun navigateTo(next: AuthFlowStep) {
         previousStep = step
         authError = null
+        if (next == AuthFlowStep.WARNING) {
+            recedeFinished = false
+        }
         step = next
     }
 
-    LaunchedEffect(Unit) {
-        delay(180L)
-        coroutineScope {
-            launch {
-                auraAlpha.animateTo(0.65f, animationSpec = tween(750, easing = FastOutSlowInEasing))
-                auraAlpha.animateTo(0.28f, animationSpec = tween(900, easing = FastOutSlowInEasing))
-            }
-            launch {
-                auraScale.animateTo(1.15f, animationSpec = tween(1400, easing = CinematicResolveEasing))
-            }
-            launch {
-                logoAlpha.animateTo(1f, animationSpec = tween(1100, easing = FastOutSlowInEasing))
-            }
-            launch {
-                logoFormationScale.animateTo(1f, animationSpec = tween(1450, easing = CinematicResolveEasing))
-            }
-            launch {
-                logoBlurProgress.animateTo(0f, animationSpec = tween(1250, easing = CinematicResolveEasing))
-                blurActive = false
-            }
-            launch {
-                logoFormationOffsetY.animateTo(0f, animationSpec = tween(1300, easing = CinematicResolveEasing))
-            }
+    // Safety fallback so Start always reveals even if video transition callback is delayed
+    LaunchedEffect(step) {
+        if (step == AuthFlowStep.LAUNCH && !showStartButton) {
+            delay(3600L)
+            showStartButton = true
         }
-        delay(220L)
-        showStartButton = true
+        if (step == AuthFlowStep.WARNING && !recedeFinished) {
+            delay(2850L)
+            recedeFinished = true
+        }
     }
 
     BackHandler(enabled = step != AuthFlowStep.LAUNCH || googleSheetOpen || forgotPasswordOpen) {
@@ -236,7 +209,7 @@ fun KamalOnboardingExperience(
 
     val idleTransition = rememberInfiniteTransition(label = "logoIdleBreath")
     val idleGlowState = idleTransition.animateFloat(
-        initialValue = 0.88f,
+        initialValue = 0.90f,
         targetValue = 1.08f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
@@ -249,17 +222,32 @@ fun KamalOnboardingExperience(
         step == AuthFlowStep.AUTH_GATE &&
             (previousStep == AuthFlowStep.LOGIN || previousStep == AuthFlowStep.SIGN_UP)
 
+    val gradientLoopAlphaState = animateFloatAsState(
+        targetValue = when (step) {
+            AuthFlowStep.LAUNCH -> 0f
+            AuthFlowStep.WARNING -> 0f
+            AuthFlowStep.AUTH_GATE -> 1f
+            AuthFlowStep.LOGIN, AuthFlowStep.SIGN_UP -> 0.08f
+        },
+        animationSpec = when {
+            returningToGateFromAuth -> tween(durationMillis = 360, easing = FastOutSlowInEasing)
+            step == AuthFlowStep.AUTH_GATE -> tween(durationMillis = 760, easing = FastOutSlowInEasing)
+            else -> tween(durationMillis = 540, easing = FastOutSlowInEasing)
+        },
+        label = "gradientLoopAlpha",
+    )
+
     val blackScrimAlphaState = animateFloatAsState(
         targetValue = when (step) {
-            AuthFlowStep.LAUNCH -> 0.20f
+            AuthFlowStep.LAUNCH -> 0f
             AuthFlowStep.WARNING -> 1.0f
-            AuthFlowStep.AUTH_GATE -> 0.24f
+            AuthFlowStep.AUTH_GATE -> 0.22f
             AuthFlowStep.LOGIN, AuthFlowStep.SIGN_UP -> 0.96f
         },
         animationSpec = when {
-            step == AuthFlowStep.WARNING -> tween(durationMillis = 950, easing = FastOutSlowInEasing)
+            step == AuthFlowStep.WARNING -> tween(durationMillis = 1200, easing = FastOutSlowInEasing)
             returningToGateFromAuth -> tween(durationMillis = 360, easing = FastOutSlowInEasing)
-            step == AuthFlowStep.AUTH_GATE -> tween(durationMillis = 780, easing = FastOutSlowInEasing)
+            step == AuthFlowStep.AUTH_GATE -> tween(durationMillis = 760, easing = FastOutSlowInEasing)
             else -> tween(durationMillis = 500, easing = FastOutSlowInEasing)
         },
         label = "blackScrimAlpha",
@@ -274,11 +262,31 @@ fun KamalOnboardingExperience(
         label = "cornerGlowAlpha",
     )
 
+    val gardenPlayerAlphaState = animateFloatAsState(
+        targetValue = when (step) {
+            AuthFlowStep.LAUNCH -> 1f
+            AuthFlowStep.WARNING -> if (recedeFinished) 0f else 1f
+            else -> 0f
+        },
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        label = "gardenPlayerAlpha",
+    )
+
+    val wordmarkAlphaState = animateFloatAsState(
+        targetValue = when (step) {
+            AuthFlowStep.LAUNCH -> 0f
+            AuthFlowStep.WARNING -> if (recedeFinished) 1f else 0f
+            AuthFlowStep.AUTH_GATE, AuthFlowStep.LOGIN, AuthFlowStep.SIGN_UP -> 1f
+        },
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        label = "wordmarkAlpha",
+    )
+
     val centerAuraAlphaState = animateFloatAsState(
         targetValue = when (step) {
-            AuthFlowStep.LAUNCH, AuthFlowStep.AUTH_GATE -> 1f
-            AuthFlowStep.WARNING -> 0.12f
-            AuthFlowStep.LOGIN, AuthFlowStep.SIGN_UP -> 0f
+            AuthFlowStep.AUTH_GATE -> 0.34f
+            AuthFlowStep.WARNING -> if (recedeFinished) 0.14f else 0f
+            else -> 0f
         },
         animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
         label = "centerAuraVisibility",
@@ -289,6 +297,7 @@ fun KamalOnboardingExperience(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
+            .background(Color(0xFF0D0619))
             .pointerInput(Unit) {
                 detectTapGestures { focusManager.clearFocus() }
             },
@@ -296,10 +305,14 @@ fun KamalOnboardingExperience(
         val screenHeight = maxHeight
         val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-        // 1. Continuous looping lavender video backdrop
-        LoopingLavenderBackground(modifier = Modifier.fillMaxSize())
+        // 1. Looping lavender gradient video backdrop (visible on Auth Gate and softly behind Login/Sign Up)
+        LoopingLavenderBackground(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = gradientLoopAlphaState.value },
+        )
 
-        // 2. Smooth darkness veil read strictly in draw phase (0 recompositions per frame)
+        // 2. Smooth black veil (pure #000000 fade-out on Warning, deep obsidian on Login/SignUp)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -308,7 +321,7 @@ fun KamalOnboardingExperience(
                 },
         )
 
-        // 3. Always-composed ambient lavender corner glow read in graphicsLayer (0 recompositions)
+        // 3. Soft upper-left ambient lavender glow on Login & Sign Up
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
@@ -329,7 +342,36 @@ fun KamalOnboardingExperience(
             )
         }
 
-        // 4. Persistent Kamal Logo (never fades out — glides & scales smoothly)
+        // 4. Two-part Floral Kamal Garden Video Player (LAUNCH -> Start -> WARNING recede)
+        if (step == AuthFlowStep.LAUNCH || step == AuthFlowStep.WARNING || gardenPlayerAlphaState.value > 0.01f) {
+            val gardenTargetOffsetY = if (step == AuthFlowStep.WARNING) (-52).dp else 0.dp
+            val gardenOffsetYState = animateDpAsState(
+                targetValue = gardenTargetOffsetY,
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = 260f),
+                label = "gardenOffsetY",
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = gardenPlayerAlphaState.value
+                        translationY = gardenOffsetYState.value.toPx()
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                KamalGardenPlayer(
+                    phase = if (step == AuthFlowStep.LAUNCH) {
+                        GardenVideoPhase.BLOOM_AND_VISIT
+                    } else {
+                        GardenVideoPhase.RECEDE_AND_END
+                    },
+                    onBloomReady = { showStartButton = true },
+                    onRecedeComplete = { recedeFinished = true },
+                )
+            }
+        }
+
+        // 5. Persistent Kamal Wordmark (takes over cleanly after garden recede, stays across Auth Gate / Login / Sign Up)
         val targetLogoOffsetY = when (step) {
             AuthFlowStep.LAUNCH -> 0.dp
             AuthFlowStep.WARNING -> (-52).dp
@@ -353,16 +395,15 @@ fun KamalOnboardingExperience(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
-            // Luminous emergence halo behind centered logo (always composed, layer-only alpha)
             Canvas(
                 modifier = Modifier
                     .size(340.dp)
                     .graphicsLayer {
                         translationY = logoPositionYState.value.toPx()
-                        val s = auraScale.value * (if (showStartButton) idleGlowState.value else 1f)
+                        val s = idleGlowState.value
                         scaleX = s
                         scaleY = s
-                        alpha = auraAlpha.value * centerAuraAlphaState.value
+                        alpha = centerAuraAlphaState.value
                     },
             ) {
                 drawCircle(
@@ -378,34 +419,23 @@ fun KamalOnboardingExperience(
                 )
             }
 
-            val baseLogoModifier = Modifier
-                .fillMaxWidth(0.68f)
-                .widthIn(max = 300.dp)
-                .graphicsLayer {
-                    val combinedScale = logoFormationScale.value * logoStateScaleState.value
-                    alpha = logoAlpha.value
-                    scaleX = combinedScale
-                    scaleY = combinedScale
-                    translationY = (logoFormationOffsetY.value * density) + logoPositionYState.value.toPx()
-                }
-                .let { mod ->
-                    if (blurActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val blurDp = (logoBlurProgress.value * 16f).dp
-                        if (blurDp > 0.1.dp) mod.blur(blurDp) else mod
-                    } else {
-                        mod
-                    }
-                }
-
             Image(
                 painter = painterResource(id = R.drawable.kamal_lavender),
                 contentDescription = "Kamal",
                 contentScale = ContentScale.FillWidth,
-                modifier = baseLogoModifier,
+                modifier = Modifier
+                    .fillMaxWidth(0.68f)
+                    .widthIn(max = 300.dp)
+                    .graphicsLayer {
+                        alpha = wordmarkAlphaState.value
+                        scaleX = logoStateScaleState.value
+                        scaleY = logoStateScaleState.value
+                        translationY = logoPositionYState.value.toPx()
+                    },
             )
         }
 
-        // 5. Persistent Top Back Button for Login & Sign Up (never fades out when switching Login <-> Sign Up)
+        // 6. Persistent Top Back Button for Login & Sign Up (never fades out when switching Login <-> Sign Up)
         AnimatedVisibility(
             visible = isAuthForm,
             enter = fadeIn(tween(260, delayMillis = 120)),
@@ -439,7 +469,7 @@ fun KamalOnboardingExperience(
             }
         }
 
-        // 6. Stage-specific interactive foreground controls
+        // 7. Stage-specific interactive foreground controls
         AnimatedContent(
             targetState = step,
             transitionSpec = {
@@ -495,7 +525,6 @@ fun KamalOnboardingExperience(
                         onSwitchMode = {
                             navigateTo(if (isSignUp) AuthFlowStep.LOGIN else AuthFlowStep.SIGN_UP)
                         },
-                        onGoogleButtonPositioned = { googleButtonBounds = it },
                         onGoogleClick = {
                             focusManager.clearFocus()
                             googleSheetOpen = true
@@ -543,19 +572,24 @@ fun KamalOnboardingExperience(
             }
         }
 
-        // 7. iPhone app-launch & close hero morphing modal for Google Sign-In
-        IphoneStyleGoogleAuthOverlay(
+        // 8. Reverted smooth fade + vertical slide Google Sign-In modal
+        AnimatedVisibility(
             visible = googleSheetOpen,
-            originBounds = googleButtonBounds,
-            onClose = { googleSheetOpen = false },
-            onGoogleSessionCaptured = onGoogleSessionCaptured,
-            onFinish = {
-                googleSheetOpen = false
-                onFinish()
-            },
-        )
+            enter = fadeIn(tween(280)) + slideInVertically(tween(360, easing = SmoothEase)) { it / 8 },
+            exit = fadeOut(tween(220)) + slideOutVertically(tween(260)) { it / 8 },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            IntegratedGoogleAuthModal(
+                onClose = { googleSheetOpen = false },
+                onGoogleSessionCaptured = onGoogleSessionCaptured,
+                onFinish = {
+                    googleSheetOpen = false
+                    onFinish()
+                },
+            )
+        }
 
-        // 8. Forgot Password modal wired to KamalLocalAuth
+        // 9. Forgot Password modal wired to KamalLocalAuth
         AnimatedVisibility(
             visible = forgotPasswordOpen,
             enter = fadeIn(tween(220)),
@@ -617,7 +651,7 @@ private fun WarningStepContent(
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
-                .padding(top = 176.dp),
+                .padding(top = 186.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(
@@ -782,10 +816,6 @@ private fun AuthGateContent(
     }
 }
 
-/**
- * Vertically centered Log In / Sign Up form body (below the persistent top bar)
- * with a clean developer notice footer pinned at the bottom.
- */
 @Composable
 private fun AuthFormBody(
     isSignUp: Boolean,
@@ -804,7 +834,6 @@ private fun AuthFormBody(
     errorMessage: String?,
     onForgotPassword: () -> Unit,
     onSwitchMode: () -> Unit,
-    onGoogleButtonPositioned: (Rect) -> Unit,
     onGoogleClick: () -> Unit,
     onSubmit: () -> Unit,
 ) {
@@ -1015,9 +1044,6 @@ private fun AuthFormBody(
                     ) {
                         Row(
                             modifier = Modifier
-                                .onGloballyPositioned { coords ->
-                                    onGoogleButtonPositioned(coords.boundsInRoot())
-                                }
                                 .clip(CircleShape)
                                 .background(Color(0xFF151024))
                                 .border(1.dp, Color(0xFF332854), CircleShape)
@@ -1069,7 +1095,6 @@ private fun AuthFormBody(
                     }
                 }
 
-                // Subtle developer notice footer below the centered form
                 Text(
                     text = "Kamal · Under active development. Bypassing provider restrictions is strictly prohibited.",
                     style = MaterialTheme.typography.bodyMedium.copy(
@@ -1087,243 +1112,185 @@ private fun AuthFormBody(
     }
 }
 
-/**
- * iPhone app-launch & close style Google Sign-In modal:
- * expands from [originBounds] with spring scale, translation, and corner-radius
- * morphing, and defers WebView inflation until the spring is nearly settled so
- * the motion stays locked at 60/120fps.
- */
 @Composable
-private fun IphoneStyleGoogleAuthOverlay(
-    visible: Boolean,
-    originBounds: Rect?,
+private fun IntegratedGoogleAuthModal(
     onClose: () -> Unit,
     onGoogleSessionCaptured: (CapturedSession, onResult: (Boolean) -> Unit) -> Unit,
     onFinish: () -> Unit,
 ) {
-    val expandProgress = remember { Animatable(0f) }
-    var keepComposed by remember { mutableStateOf(false) }
-    var mountWebView by remember { mutableStateOf(false) }
-
-    LaunchedEffect(visible) {
-        if (visible) {
-            keepComposed = true
-            mountWebView = false
-            launch {
-                delay(200L)
-                if (visible) mountWebView = true
-            }
-            expandProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.87f, stiffness = 350f),
-            )
-        } else {
-            mountWebView = false
-            expandProgress.animateTo(
-                targetValue = 0f,
-                animationSpec = spring(dampingRatio = 0.92f, stiffness = 430f),
-            )
-            keepComposed = false
-        }
-    }
-
-    if (!keepComposed) return
-
     var captureRequest by remember { mutableIntStateOf(0) }
     var pageReady by remember { mutableStateOf(false) }
     var verifying by remember { mutableStateOf(false) }
     var captureFailed by remember { mutableStateOf(false) }
-    val density = LocalDensity.current
+    var mountWebView by remember { mutableStateOf(false) }
 
-    BoxWithConstraints(
+    LaunchedEffect(Unit) {
+        delay(180L)
+        mountWebView = true
+    }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .drawBehind {
-                drawRect(Color(0xFF040308), alpha = expandProgress.value * 0.84f)
-            },
+            .background(Color(0xCC06040C))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
-        val rootWidthPx = with(density) { maxWidth.toPx() }
-        val rootHeightPx = with(density) { maxHeight.toPx() }
-
-        val cardCorner = lerp(36.dp, 24.dp, expandProgress.value.coerceIn(0f, 1f))
-
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-                .graphicsLayer {
-                    val p = expandProgress.value.coerceIn(0f, 1.05f)
-                    val origin = originBounds
-                    val startScale = if (origin != null && rootWidthPx > 0f) {
-                        (origin.width / rootWidthPx).coerceIn(0.20f, 0.72f)
-                    } else {
-                        0.26f
-                    }
-                    val startTx = if (origin != null) origin.center.x - (rootWidthPx / 2f) else 0f
-                    val startTy = if (origin != null) origin.center.y - (rootHeightPx / 2f) else rootHeightPx * 0.25f
-
-                    val s = startScale + (1f - startScale) * p
-                    scaleX = s
-                    scaleY = s
-                    translationX = startTx * (1f - p)
-                    translationY = startTy * (1f - p)
-                    alpha = (p / 0.30f).coerceIn(0f, 1f)
-                }
-                .clip(RoundedCornerShape(cardCorner))
+                .clip(RoundedCornerShape(24.dp))
                 .background(Color(0xFF0E091B))
-                .border(1.dp, Color(0xFF332854), RoundedCornerShape(cardCorner)),
+                .border(1.dp, Color(0xFF332854), RoundedCornerShape(24.dp)),
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF140E26))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF231942)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = null,
+                        tint = Color(0xFFC4B5FD),
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Google Sign-In",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = Color.White,
+                    )
+                    Text(
+                        text = if (pageReady) "Account ready — tap Confirm to finish" else "Link your YouTube Music account",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+                        color = if (pageReady) Color(0xFFC4B5FD) else Color(0xFF9F96B8),
+                    )
+                }
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close",
+                        tint = Color(0xFFD5CEE8),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+
+            HorizontalDivider(color = Color(0x28C4B5FD))
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!mountWebView) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(28.dp),
+                        strokeWidth = 2.5.dp,
+                        color = Color(0xFFC4B5FD),
+                    )
+                } else {
+                    YtMusicLoginScreen(
+                        mode = WebSessionMode.SIGN_IN,
+                        captureRequest = captureRequest,
+                        onPageReady = { ready ->
+                            pageReady = ready
+                            if (ready) captureFailed = false
+                        },
+                        onCaptureUnavailable = {
+                            verifying = false
+                            captureFailed = true
+                        },
+                        onCaptured = { session ->
+                            onGoogleSessionCaptured(session) { accepted ->
+                                verifying = false
+                                if (accepted) {
+                                    onFinish()
+                                } else {
+                                    captureFailed = true
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = pageReady || captureFailed || verifying,
+                enter = fadeIn(tween(240)) + slideInVertically(tween(260, easing = SmoothEase)) { it / 2 },
+                exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { it / 2 },
+            ) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Color(0xFF140E26))
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF231942)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lock,
-                            contentDescription = null,
-                            tint = Color(0xFFC4B5FD),
-                            modifier = Modifier.size(15.dp),
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
+                    if (captureFailed) {
                         Text(
-                            text = "Google Sign-In",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            color = Color.White,
-                        )
-                        Text(
-                            text = if (pageReady) "Account ready — tap Confirm to finish" else "Link your YouTube Music account",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
-                            color = if (pageReady) Color(0xFFC4B5FD) else Color(0xFF9F96B8),
+                            text = "Finish selecting your YouTube Music account above, then tap Confirm.",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
+                            color = Color(0xFFFCA5A5),
+                            modifier = Modifier.padding(bottom = 8.dp),
                         )
                     }
-                    IconButton(
-                        onClick = onClose,
-                        modifier = Modifier.size(34.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Close",
-                            tint = Color(0xFFD5CEE8),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = Color(0x28C4B5FD))
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (!mountWebView) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(28.dp),
-                            strokeWidth = 2.5.dp,
-                            color = Color(0xFFC4B5FD),
-                        )
-                    } else {
-                        YtMusicLoginScreen(
-                            mode = WebSessionMode.SIGN_IN,
-                            captureRequest = captureRequest,
-                            onPageReady = { ready ->
-                                pageReady = ready
-                                if (ready) captureFailed = false
-                            },
-                            onCaptureUnavailable = {
-                                verifying = false
-                                captureFailed = true
-                            },
-                            onCaptured = { session ->
-                                onGoogleSessionCaptured(session) { accepted ->
-                                    verifying = false
-                                    if (accepted) {
-                                        onFinish()
-                                    } else {
-                                        captureFailed = true
-                                    }
-                                }
-                            },
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                }
-
-                AnimatedVisibility(
-                    visible = pageReady || captureFailed || verifying,
-                    enter = fadeIn(tween(240)) + slideInVertically(tween(260, easing = SmoothEase)) { it / 2 },
-                    exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { it / 2 },
-                ) {
-                    Column(
+                    Button(
+                        onClick = {
+                            if (!verifying) {
+                                captureFailed = false
+                                verifying = true
+                                captureRequest++
+                            }
+                        },
+                        enabled = !verifying,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFEDE9FE),
+                            contentColor = Color(0xFF130B24),
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF140E26))
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .height(48.dp),
                     ) {
-                        if (captureFailed) {
-                            Text(
-                                text = "Finish selecting your YouTube Music account above, then tap Confirm.",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
-                                color = Color(0xFFFCA5A5),
-                                modifier = Modifier.padding(bottom = 8.dp),
+                        if (verifying) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = Color(0xFF130B24),
                             )
-                        }
-                        Button(
-                            onClick = {
-                                if (!verifying) {
-                                    captureFailed = false
-                                    verifying = true
-                                    captureRequest++
-                                }
-                            },
-                            enabled = !verifying,
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFEDE9FE),
-                                contentColor = Color(0xFF130B24),
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                        ) {
-                            if (verifying) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = Color(0xFF130B24),
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text("Connecting account...")
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Confirm & Finish",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                )
-                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text("Connecting account...")
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Confirm & Finish",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            )
                         }
                     }
                 }
