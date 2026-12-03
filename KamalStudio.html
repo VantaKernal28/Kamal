@@ -494,9 +494,9 @@
       var out = [];
 
       if (phoneScreenMode === "player") {
-        var tr = ed.tracks.find(function (x) { return x.title === "Go Ghost"; }) || ed.tracks[0] || { title: "Go Ghost", artist: "Jackson Wang", durationText: "02:20" };
-        screen.style.background = ap.playerBgHex;
-        screen.style.color = ap.playerInkHex;
+        var tr = ed.tracks.find(function (x) { return x.title === "Go Ghost"; }) || ed.tracks[0] || { title: "Go Ghost", artist: "Jackson Wang", durationText: "02:20", accentHex: "#E60C18" };
+        screen.style.background = "radial-gradient(circle at 28% 24%," + esc(tr.accentHex || ap.playerBgHex) + "E6, transparent 58%), radial-gradient(circle at 78% 72%," + esc(ap.kamalAccentHex) + "88, transparent 60%), linear-gradient(180deg," + esc(ap.playerBgHex) + ",#0B0615)";
+        screen.style.color = "#FFFFFF";
         var spinSec = (9 / (ap.vinylRpmSpeed || 1)).toFixed(2);
         out.push('<div style="padding:14px 16px;display:flex;justify-content:space-between;align-items:center;font-weight:700"><span>←</span><span style="font-size:11px;opacity:.55">KAMAL</span><span>•••</span></div>');
         out.push('<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;padding:0 18px 16px">' +
@@ -514,9 +514,8 @@
         var isNew = phoneScreenMode === "new";
         screen.style.background = isNew ? ap.newSongsBgHex : ap.homeBgHex;
         screen.style.color = isNew ? ap.newSongsInkHex : ap.homeInkHex;
-        out.push('<div style="padding:12px 16px 4px;display:flex;justify-content:space-between;align-items:center">' +
+        out.push('<div style="padding:12px 16px 4px;display:flex;justify-content:flex-start;align-items:center">' +
           '<span style="font-size:11px;font-weight:800;letter-spacing:.8px;opacity:.75">KAMAL</span>' +
-          (ev.enabled ? '<span style="background:' + esc(ev.bannerHex) + ';color:#fff;font-size:9.5px;font-weight:700;padding:3px 9px;border-radius:99px;border:1px solid ' + esc(ap.kamalAccentHex) + '88">● ' + esc(ev.badge) + '</span>' : '') +
         '</div>');
 
         if (isNew) {

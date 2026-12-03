@@ -173,8 +173,7 @@ fun KamalOnboardingScreen(
                 )
             }
 
-            // Logo remains centered vertically
-            val blurDp = (logoBlurProgress.value * 16f).dp
+            // Logo remains centered vertically (zero blur)
             val logoModifier = Modifier
                 .fillMaxWidth(0.68f)
                 .widthIn(max = 300.dp)
@@ -183,13 +182,6 @@ fun KamalOnboardingScreen(
                     scaleX = logoScale.value
                     scaleY = logoScale.value
                     translationY = logoOffsetY.value * density
-                }
-                .let { base ->
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurDp > 0.1.dp) {
-                        base.blur(blurDp)
-                    } else {
-                        base
-                    }
                 }
 
             Image(

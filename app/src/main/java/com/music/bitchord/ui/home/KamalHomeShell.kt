@@ -532,19 +532,22 @@ fun KamalHomeShell(
             ) + fadeOut(tween(200)),
             modifier = Modifier.fillMaxSize(),
         ) {
+            val activeAccent = KamalRemoteHomeRepository.parseHexColor(
+                activePreviewTrack.accentHex,
+                kamalAccent,
+            )
             KamalVinylPlayerOverlay(
                 title = activeTitle,
                 artist = activeArtist,
                 thumbnailUrl = activeThumb,
-                accentHex = ap.kamalAccentHex,
+                trackAccentColor = activeAccent,
                 isPlaying = activePlaying,
                 positionMs = playerState.position.positionMs,
                 durationMs = playerState.durationMs,
                 durationTextFallback = activePreviewTrack.durationText,
                 repeatMode = playerState.repeatMode,
                 shuffleEnabled = false,
-                bgColor = playerBgColor,
-                inkColor = playerInkColor,
+                fallbackBgColor = playerBgColor,
                 kamalAccent = kamalAccent,
                 vinylRpmSpeed = ap.vinylRpmSpeed,
                 onClose = { fullPlayerOpen = false },
@@ -626,7 +629,7 @@ private fun TopKamalEditorialBar(
             .fillMaxWidth()
             .padding(horizontal = 18.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.Start,
     ) {
         Image(
             painter = painterResource(id = R.drawable.kamal_lavender),
@@ -638,43 +641,6 @@ private fun TopKamalEditorialBar(
                 .width(72.dp)
                 .clickable(onClick = onRefresh),
         )
-
-        if (event.enabled) {
-            Surface(
-                shape = CircleShape,
-                color = KamalRemoteHomeRepository.parseHexColor(event.bannerHex, Color(0xFF19122E)),
-                border = BorderStroke(1.dp, kamalAccent.copy(alpha = 0.45f)),
-                modifier = Modifier.clickable(onClick = onEventClick),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-                ) {
-                    if (isRefreshing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(10.dp),
-                            strokeWidth = 1.5.dp,
-                            color = kamalAccent,
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(kamalAccent),
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "${event.badge} · v$version",
-                        color = Color.White,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
     }
 }
 
