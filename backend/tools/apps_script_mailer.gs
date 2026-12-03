@@ -28,18 +28,8 @@ function doGet(e) {
 
   if (action === "home") {
     var cfg = getHomeConfig_();
-    return jsonResponse_({
-      ok: true,
-      version: cfg.version,
-      updatedAtMs: cfg.updatedAtMs,
-      theme: cfg.theme,
-      header: cfg.header,
-      hero: cfg.hero,
-      sections: cfg.sections,
-      miniPlayer: cfg.miniPlayer,
-      navBar: cfg.navBar,
-      navTabs: cfg.navTabs
-    });
+    cfg.ok = true;
+    return jsonResponse_(cfg);
   }
 
   if (action === "login") {
@@ -349,122 +339,66 @@ function defaultHomeConfig_() {
   return {
     version: 1,
     updatedAtMs: Date.now(),
-    theme: {
-      bgTopHex: "#160F29",
-      bgBottomHex: "#05030A",
-      accentHex: "#A78BFA",
-      surfaceHex: "#171128"
+    appearance: {
+      presetId: "editorial_classic",
+      homeBgHex: "#F2CA27",
+      homeInkHex: "#110D16",
+      newSongsBgHex: "#FAFAFA",
+      newSongsInkHex: "#110D16",
+      newSongsSpotlightHex: "#8BD400",
+      playerBgHex: "#E60C18",
+      playerInkHex: "#110D16",
+      kamalAccentHex: "#A78BFA",
+      miniPlayerBgHex: "#2A2632",
+      navBarBgHex: "#121016",
+      vinylRpmSpeed: 1.0,
+      motionStyle: "fluid"
     },
-    header: {
-      showLogo: true,
-      logoHeightDp: 28,
-      badgeText: "Kamal Live",
-      badgeCornerDp: 999,
-      greetingTemplate: "Welcome, {name}",
-      subtitle: "Live web layout · updates on restart",
-      showSyncDot: true
+    event: {
+      enabled: true,
+      badge: "KAMAL LIVE",
+      title: "Kamal Editorial Release",
+      subtitle: "Live theme backgrounds & drops controlled from your laptop",
+      details: "Switch backgrounds for festivals, moods, or listening sessions anytime in Kamal Studio — every app restart syncs cleanly.",
+      bannerHex: "#19122E",
+      accentHex: "#C4B5FD",
+      ctaLabel: "Open Player",
+      ctaTarget: "player"
     },
-    hero: {
-      visible: true,
-      eyebrow: "KAMAL LIVE",
-      title: "Crafted for Deep Listening",
-      subtitle: "Reshape cards, adjust curves, and tune live animations right from your laptop.",
-      ctaLabel: "Open Search",
-      ctaTab: "search",
-      accentHex: "#A78BFA",
-      gradientEndHex: "#100B1E",
-      borderHex: "#A78BFA",
-      cornerRadiusDp: 22,
-      borderWidthDp: 1,
-      surfaceAlpha: 0.96,
-      paddingDp: 20,
-      minHeightDp: 140,
-      alignment: "start",
-      entranceAnim: "fade_up",
-      idleAnim: "pulse_glow",
-      animDurationMs: 520
-    },
-    sections: [
-      {
-        id: "quick_picks",
-        title: "Quick Picks",
-        style: "CARDS",
-        cardWidthDp: 158,
-        cardHeightDp: 146,
-        cornerRadiusDp: 20,
-        spacingDp: 12,
-        borderWidthDp: 1,
-        surfaceAlpha: 0.94,
-        entranceAnim: "fade_up",
-        idleAnim: "none",
-        animDurationMs: 460,
-        staggerMs: 65,
-        items: [
-          { id: "qp_1", title: "Midnight Lavender", subtitle: "Lo-Fi · Chill Beats", badge: "Mix", accentHex: "#8B5CF6", icon: "music" },
-          { id: "qp_2", title: "Velvet Echoes", subtitle: "Ambient · Electronic", badge: "Live", accentHex: "#A78BFA", icon: "radio" },
-          { id: "qp_3", title: "Obsidian Drift", subtitle: "Late Night Vibes", badge: "Focus", accentHex: "#6D28D9", icon: "explore" }
-        ]
-      },
-      {
-        id: "spotlight",
-        title: "Studio Highlights",
-        style: "LIST",
-        cardWidthDp: 180,
-        cardHeightDp: 72,
-        cornerRadiusDp: 18,
-        spacingDp: 10,
-        borderWidthDp: 1,
-        surfaceAlpha: 0.94,
-        entranceAnim: "spring_slide",
-        idleAnim: "none",
-        animDurationMs: 480,
-        staggerMs: 70,
-        items: [
-          { id: "sp_1", title: "Synced Web Profile", subtitle: "Your Kamal account stays active across restarts", badge: "Web", accentHex: "#C4B5FD", icon: "person" },
-          { id: "sp_2", title: "Live Laptop Control", subtitle: "Every tweak publishes cleanly for app restart", badge: "Studio", accentHex: "#A78BFA", icon: "settings" }
-        ]
-      }
-    ],
-    miniPlayer: {
-      visible: true,
-      floating: true,
-      cornerRadiusDp: 24,
-      artCornerDp: 14,
-      horizontalMarginDp: 14,
-      bottomMarginDp: 8,
-      borderWidthDp: 1,
-      surfaceHex: "#171128",
-      borderHex: "#A78BFA",
-      surfaceAlpha: 0.94,
-      idleTitle: "Not playing",
-      idleSubtitle: "Pick a track to begin listening",
-      showProgress: true,
-      progressHeightDp: 3,
-      accentHex: "#A78BFA",
-      entranceAnim: "fade_up",
-      idleAnim: "breathe",
-      animDurationMs: 480
-    },
-    navBar: {
-      floating: false,
-      cornerRadiusDp: 0,
-      horizontalMarginDp: 0,
-      bottomMarginDp: 0,
-      heightDp: 66,
-      surfaceHex: "#0D0818",
-      borderHex: "#A78BFA",
-      borderWidthDp: 1,
-      indicatorCornerDp: 14,
-      accentHex: "#A78BFA",
-      showLabels: true,
-      entranceAnim: "fade",
-      idleAnim: "none",
-      animDurationMs: 420
+    editorial: {
+      artists: [
+        { name: "Kendrick Lamar", subtitle: "Artist", imageUrl: "", accentHex: "#7C3AED", query: "Kendrick Lamar" },
+        { name: "Billie Eilish", subtitle: "Artist", imageUrl: "", accentHex: "#A78BFA", query: "Billie Eilish" },
+        { name: "The Weeknd", subtitle: "Artist", imageUrl: "", accentHex: "#E60C18", query: "The Weeknd" },
+        { name: "Charli xcx", subtitle: "Artist", imageUrl: "", accentHex: "#8BD400", query: "Charli xcx" }
+      ],
+      genres: [
+        { id: "for_you", label: "For you", count: 219 },
+        { id: "rock", label: "Rock", count: 240 },
+        { id: "hip_hop", label: "Hip-hop", count: 589 },
+        { id: "k_pop", label: "K-Pop", count: 719 }
+      ],
+      tracks: [
+        { id: "t_1", title: "Less than Zero", artist: "The Weeknd", genre: "for_you", durationText: "03:31", accentHex: "#38BDF8", thumbnailUrl: "" },
+        { id: "t_2", title: "Was ich liebe", artist: "Rammstein", genre: "rock", durationText: "04:20", accentHex: "#E5E7EB", thumbnailUrl: "" },
+        { id: "t_3", title: "Save Your Tears", artist: "The Weeknd", genre: "for_you", durationText: "03:17", accentHex: "#E60C18", thumbnailUrl: "" },
+        { id: "t_4", title: "Go Ghost", artist: "Jackson Wang", genre: "k_pop", durationText: "02:20", accentHex: "#E60C18", thumbnailUrl: "" },
+        { id: "t_5", title: "Homay", artist: "AY YOLA", genre: "hip_hop", durationText: "03:12", accentHex: "#7C3AED", thumbnailUrl: "" },
+        { id: "t_6", title: "meant to be", artist: "bbno$", genre: "hip_hop", durationText: "02:46", accentHex: "#A78BFA", thumbnailUrl: "" }
+      ],
+      newSongsDeck: [
+        { title: "360", artist: "Charli xcx", coverLabel: "brat", cardHex: "#8BD400", textHex: "#110D16", thumbnailUrl: "" },
+        { title: "Go Ghost", artist: "Jackson Wang", coverLabel: "MAGIC MAN", cardHex: "#E60C18", textHex: "#FFFFFF", thumbnailUrl: "" },
+        { title: "Will of the People", artist: "Muse", coverLabel: "MUSE", cardHex: "#312E81", textHex: "#FFFFFF", thumbnailUrl: "" },
+        { title: "Save Your Tears", artist: "The Weeknd", coverLabel: "AFTER HOURS", cardHex: "#18181B", textHex: "#F5F3FF", thumbnailUrl: "" }
+      ]
     },
     navTabs: [
       { id: "home", label: "Home", icon: "home", visible: true },
       { id: "search", label: "Search", icon: "search", visible: true },
-      { id: "library", label: "Library", icon: "library", visible: true }
+      { id: "library", label: "Your Library", icon: "library", visible: true },
+      { id: "kamal", label: "Kamal", icon: "kamal", visible: true },
+      { id: "create", label: "Create", icon: "add", visible: true }
     ]
   };
 }
@@ -484,40 +418,50 @@ function getHomeConfig_() {
 function sanitizeHomeConfig_(input, versionNum) {
   var def = defaultHomeConfig_();
   var cfg = input || {};
-  var theme = cfg.theme || {};
-  var header = cfg.header || {};
-  var hero = cfg.hero || {};
-  var mp = cfg.miniPlayer || {};
-  var nb = cfg.navBar || {};
+  var ap = cfg.appearance || {};
+  var ev = cfg.event || {};
+  var ed = cfg.editorial || {};
 
-  var sections = Array.isArray(cfg.sections) ? cfg.sections.map(function (sec, idx) {
-    var items = Array.isArray(sec.items) ? sec.items.map(function (it, iIdx) {
-      return {
-        id: str_(it.id, "item_" + idx + "_" + iIdx),
-        title: str_(it.title, "Untitled"),
-        subtitle: str_(it.subtitle, ""),
-        badge: str_(it.badge, ""),
-        accentHex: str_(it.accentHex, "#A78BFA"),
-        icon: str_(it.icon, "music").toLowerCase()
-      };
-    }) : [];
+  var artists = (Array.isArray(ed.artists) && ed.artists.length > 0) ? ed.artists.map(function (a) {
     return {
-      id: str_(sec.id, "section_" + idx),
-      title: str_(sec.title, "Section"),
-      style: str_(sec.style, "CARDS").toUpperCase(),
-      cardWidthDp: clampNum_(sec.cardWidthDp, 100, 340, 158),
-      cardHeightDp: clampNum_(sec.cardHeightDp, 56, 260, 146),
-      cornerRadiusDp: clampNum_(sec.cornerRadiusDp, 0, 999, 20),
-      spacingDp: clampNum_(sec.spacingDp, 4, 32, 12),
-      borderWidthDp: clampNum_(sec.borderWidthDp, 0, 4, 1),
-      surfaceAlpha: clampNum_(sec.surfaceAlpha, 0.15, 1, 0.94),
-      entranceAnim: str_(sec.entranceAnim, "fade_up").toLowerCase(),
-      idleAnim: str_(sec.idleAnim, "none").toLowerCase(),
-      animDurationMs: clampNum_(sec.animDurationMs, 120, 1600, 460),
-      staggerMs: clampNum_(sec.staggerMs, 0, 220, 65),
-      items: items
+      name: str_(a.name, "Artist"),
+      subtitle: str_(a.subtitle, "Artist"),
+      imageUrl: str_(a.imageUrl, ""),
+      accentHex: str_(a.accentHex, "#A78BFA"),
+      query: str_(a.query, str_(a.name, ""))
     };
-  }) : def.sections;
+  }) : def.editorial.artists;
+
+  var genres = (Array.isArray(ed.genres) && ed.genres.length > 0) ? ed.genres.map(function (g, i) {
+    return {
+      id: str_(g.id, "g_" + i).toLowerCase(),
+      label: str_(g.label, "Mix"),
+      count: clampNum_(g.count, 0, 9999, 100)
+    };
+  }) : def.editorial.genres;
+
+  var tracks = (Array.isArray(ed.tracks) && ed.tracks.length > 0) ? ed.tracks.map(function (t, i) {
+    return {
+      id: str_(t.id, "t_" + i),
+      title: str_(t.title, "Track"),
+      artist: str_(t.artist, "Artist"),
+      genre: str_(t.genre, "for_you").toLowerCase(),
+      durationText: str_(t.durationText, "03:00"),
+      accentHex: str_(t.accentHex, "#A78BFA"),
+      thumbnailUrl: str_(t.thumbnailUrl, "")
+    };
+  }) : def.editorial.tracks;
+
+  var deck = (Array.isArray(ed.newSongsDeck) && ed.newSongsDeck.length > 0) ? ed.newSongsDeck.map(function (d) {
+    return {
+      title: str_(d.title, "Song"),
+      artist: str_(d.artist, "Artist"),
+      coverLabel: str_(d.coverLabel, str_(d.title, "")),
+      cardHex: str_(d.cardHex, "#8BD400"),
+      textHex: str_(d.textHex, "#110D16"),
+      thumbnailUrl: str_(d.thumbnailUrl, "")
+    };
+  }) : def.editorial.newSongsDeck;
 
   var navTabs = (Array.isArray(cfg.navTabs) && cfg.navTabs.length > 0) ? cfg.navTabs.map(function (tab, idx) {
     return {
@@ -531,77 +475,37 @@ function sanitizeHomeConfig_(input, versionNum) {
   return {
     version: versionNum,
     updatedAtMs: Date.now(),
-    theme: {
-      bgTopHex: str_(theme.bgTopHex, def.theme.bgTopHex),
-      bgBottomHex: str_(theme.bgBottomHex, def.theme.bgBottomHex),
-      accentHex: str_(theme.accentHex, def.theme.accentHex),
-      surfaceHex: str_(theme.surfaceHex, def.theme.surfaceHex)
+    appearance: {
+      presetId: str_(ap.presetId, def.appearance.presetId),
+      homeBgHex: str_(ap.homeBgHex, def.appearance.homeBgHex),
+      homeInkHex: str_(ap.homeInkHex, def.appearance.homeInkHex),
+      newSongsBgHex: str_(ap.newSongsBgHex, def.appearance.newSongsBgHex),
+      newSongsInkHex: str_(ap.newSongsInkHex, def.appearance.newSongsInkHex),
+      newSongsSpotlightHex: str_(ap.newSongsSpotlightHex, def.appearance.newSongsSpotlightHex),
+      playerBgHex: str_(ap.playerBgHex, def.appearance.playerBgHex),
+      playerInkHex: str_(ap.playerInkHex, def.appearance.playerInkHex),
+      kamalAccentHex: str_(ap.kamalAccentHex, def.appearance.kamalAccentHex),
+      miniPlayerBgHex: str_(ap.miniPlayerBgHex, def.appearance.miniPlayerBgHex),
+      navBarBgHex: str_(ap.navBarBgHex, def.appearance.navBarBgHex),
+      vinylRpmSpeed: clampNum_(ap.vinylRpmSpeed, 0.2, 3.0, def.appearance.vinylRpmSpeed),
+      motionStyle: str_(ap.motionStyle, def.appearance.motionStyle).toLowerCase()
     },
-    header: {
-      showLogo: header.showLogo !== false,
-      logoHeightDp: clampNum_(header.logoHeightDp, 16, 48, def.header.logoHeightDp),
-      badgeText: str_(header.badgeText, def.header.badgeText),
-      badgeCornerDp: clampNum_(header.badgeCornerDp, 0, 999, def.header.badgeCornerDp),
-      greetingTemplate: str_(header.greetingTemplate, def.header.greetingTemplate),
-      subtitle: str_(header.subtitle, def.header.subtitle),
-      showSyncDot: header.showSyncDot !== false
+    event: {
+      enabled: ev.enabled !== false,
+      badge: str_(ev.badge, def.event.badge),
+      title: str_(ev.title, def.event.title),
+      subtitle: str_(ev.subtitle, def.event.subtitle),
+      details: str_(ev.details, def.event.details),
+      bannerHex: str_(ev.bannerHex, def.event.bannerHex),
+      accentHex: str_(ev.accentHex, def.event.accentHex),
+      ctaLabel: str_(ev.ctaLabel, def.event.ctaLabel),
+      ctaTarget: str_(ev.ctaTarget, def.event.ctaTarget).toLowerCase()
     },
-    hero: {
-      visible: hero.visible !== false,
-      eyebrow: str_(hero.eyebrow, def.hero.eyebrow),
-      title: str_(hero.title, def.hero.title),
-      subtitle: str_(hero.subtitle, def.hero.subtitle),
-      ctaLabel: str_(hero.ctaLabel, def.hero.ctaLabel),
-      ctaTab: str_(hero.ctaTab, def.hero.ctaTab).toLowerCase(),
-      accentHex: str_(hero.accentHex, def.hero.accentHex),
-      gradientEndHex: str_(hero.gradientEndHex, def.hero.gradientEndHex),
-      borderHex: str_(hero.borderHex, def.hero.borderHex),
-      cornerRadiusDp: clampNum_(hero.cornerRadiusDp, 0, 999, def.hero.cornerRadiusDp),
-      borderWidthDp: clampNum_(hero.borderWidthDp, 0, 4, def.hero.borderWidthDp),
-      surfaceAlpha: clampNum_(hero.surfaceAlpha, 0.15, 1, def.hero.surfaceAlpha),
-      paddingDp: clampNum_(hero.paddingDp, 10, 36, def.hero.paddingDp),
-      minHeightDp: clampNum_(hero.minHeightDp, 90, 300, def.hero.minHeightDp),
-      alignment: str_(hero.alignment, def.hero.alignment).toLowerCase(),
-      entranceAnim: str_(hero.entranceAnim, def.hero.entranceAnim).toLowerCase(),
-      idleAnim: str_(hero.idleAnim, def.hero.idleAnim).toLowerCase(),
-      animDurationMs: clampNum_(hero.animDurationMs, 120, 1600, def.hero.animDurationMs)
-    },
-    sections: sections,
-    miniPlayer: {
-      visible: mp.visible !== false,
-      floating: mp.floating !== false,
-      cornerRadiusDp: clampNum_(mp.cornerRadiusDp, 0, 999, def.miniPlayer.cornerRadiusDp),
-      artCornerDp: clampNum_(mp.artCornerDp, 0, 999, def.miniPlayer.artCornerDp),
-      horizontalMarginDp: clampNum_(mp.horizontalMarginDp, 0, 32, def.miniPlayer.horizontalMarginDp),
-      bottomMarginDp: clampNum_(mp.bottomMarginDp, 0, 28, def.miniPlayer.bottomMarginDp),
-      borderWidthDp: clampNum_(mp.borderWidthDp, 0, 4, def.miniPlayer.borderWidthDp),
-      surfaceHex: str_(mp.surfaceHex, def.miniPlayer.surfaceHex),
-      borderHex: str_(mp.borderHex, def.miniPlayer.borderHex),
-      surfaceAlpha: clampNum_(mp.surfaceAlpha, 0.2, 1, def.miniPlayer.surfaceAlpha),
-      idleTitle: str_(mp.idleTitle, def.miniPlayer.idleTitle),
-      idleSubtitle: str_(mp.idleSubtitle, def.miniPlayer.idleSubtitle),
-      showProgress: mp.showProgress !== false,
-      progressHeightDp: clampNum_(mp.progressHeightDp, 1, 8, def.miniPlayer.progressHeightDp),
-      accentHex: str_(mp.accentHex, def.miniPlayer.accentHex),
-      entranceAnim: str_(mp.entranceAnim, def.miniPlayer.entranceAnim).toLowerCase(),
-      idleAnim: str_(mp.idleAnim, def.miniPlayer.idleAnim).toLowerCase(),
-      animDurationMs: clampNum_(mp.animDurationMs, 120, 1600, def.miniPlayer.animDurationMs)
-    },
-    navBar: {
-      floating: Boolean(nb.floating),
-      cornerRadiusDp: clampNum_(nb.cornerRadiusDp, 0, 999, def.navBar.cornerRadiusDp),
-      horizontalMarginDp: clampNum_(nb.horizontalMarginDp, 0, 36, def.navBar.horizontalMarginDp),
-      bottomMarginDp: clampNum_(nb.bottomMarginDp, 0, 28, def.navBar.bottomMarginDp),
-      heightDp: clampNum_(nb.heightDp, 48, 88, def.navBar.heightDp),
-      surfaceHex: str_(nb.surfaceHex, def.navBar.surfaceHex),
-      borderHex: str_(nb.borderHex, def.navBar.borderHex),
-      borderWidthDp: clampNum_(nb.borderWidthDp, 0, 4, def.navBar.borderWidthDp),
-      indicatorCornerDp: clampNum_(nb.indicatorCornerDp, 0, 999, def.navBar.indicatorCornerDp),
-      accentHex: str_(nb.accentHex, def.navBar.accentHex),
-      showLabels: nb.showLabels !== false,
-      entranceAnim: str_(nb.entranceAnim, def.navBar.entranceAnim).toLowerCase(),
-      idleAnim: str_(nb.idleAnim, def.navBar.idleAnim).toLowerCase(),
-      animDurationMs: clampNum_(nb.animDurationMs, 120, 1600, def.navBar.animDurationMs)
+    editorial: {
+      artists: artists,
+      genres: genres,
+      tracks: tracks,
+      newSongsDeck: deck
     },
     navTabs: navTabs
   };

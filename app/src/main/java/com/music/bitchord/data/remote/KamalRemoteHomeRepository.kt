@@ -16,113 +16,113 @@ import kotlinx.serialization.json.Json
 import okhttp3.Request
 
 @Serializable
-data class KamalHomeThemeConfig(
-    val bgTopHex: String = "#160F29",
-    val bgBottomHex: String = "#05030A",
+data class KamalAppearanceConfig(
+    val presetId: String = "editorial_classic",
+    val homeBgHex: String = "#F2CA27",
+    val homeInkHex: String = "#110D16",
+    val newSongsBgHex: String = "#FAFAFA",
+    val newSongsInkHex: String = "#110D16",
+    val newSongsSpotlightHex: String = "#8BD400",
+    val playerBgHex: String = "#E60C18",
+    val playerInkHex: String = "#110D16",
+    val kamalAccentHex: String = "#A78BFA",
+    val miniPlayerBgHex: String = "#2A2632",
+    val navBarBgHex: String = "#121016",
+    val vinylRpmSpeed: Float = 1.0f,
+    val motionStyle: String = "fluid",
+)
+
+@Serializable
+data class KamalEventConfig(
+    val enabled: Boolean = true,
+    val badge: String = "KAMAL LIVE",
+    val title: String = "Kamal Editorial Release",
+    val subtitle: String = "Live theme backgrounds & drops controlled from your laptop",
+    val details: String = "Switch backgrounds for festivals, moods, or listening sessions anytime in Kamal Studio — every app restart syncs cleanly.",
+    val bannerHex: String = "#19122E",
+    val accentHex: String = "#C4B5FD",
+    val ctaLabel: String = "Open Player",
+    val ctaTarget: String = "player",
+)
+
+@Serializable
+data class KamalEditorialArtist(
+    val name: String = "",
+    val subtitle: String = "Artist",
+    val imageUrl: String = "",
     val accentHex: String = "#A78BFA",
-    val surfaceHex: String = "#171128",
+    val query: String = "",
 )
 
 @Serializable
-data class KamalHomeHeaderConfig(
-    val showLogo: Boolean = true,
-    val logoHeightDp: Int = 28,
-    val badgeText: String = "Kamal Live",
-    val badgeCornerDp: Int = 999,
-    val greetingTemplate: String = "Welcome, {name}",
-    val subtitle: String = "Live web layout · updates on restart",
-    val showSyncDot: Boolean = true,
+data class KamalGenreTab(
+    val id: String = "for_you",
+    val label: String = "For you",
+    val count: Int = 219,
 )
 
 @Serializable
-data class KamalHomeHeroConfig(
-    val visible: Boolean = true,
-    val eyebrow: String = "KAMAL LIVE",
-    val title: String = "Crafted for Deep Listening",
-    val subtitle: String = "Reshape cards, adjust curves, and tune live animations right from your laptop.",
-    val ctaLabel: String = "Open Search",
-    val ctaTab: String = "search",
-    val accentHex: String = "#A78BFA",
-    val gradientEndHex: String = "#100B1E",
-    val borderHex: String = "#A78BFA",
-    val cornerRadiusDp: Int = 22,
-    val borderWidthDp: Float = 1f,
-    val surfaceAlpha: Float = 0.96f,
-    val paddingDp: Int = 20,
-    val minHeightDp: Int = 140,
-    val alignment: String = "start",
-    val entranceAnim: String = "fade_up",
-    val idleAnim: String = "pulse_glow",
-    val animDurationMs: Int = 520,
-)
-
-@Serializable
-data class KamalHomeItemConfig(
+data class KamalEditorialTrack(
     val id: String = "",
     val title: String = "",
-    val subtitle: String = "",
-    val badge: String = "",
+    val artist: String = "",
+    val genre: String = "for_you",
+    val durationText: String = "03:00",
     val accentHex: String = "#A78BFA",
-    val icon: String = "music",
+    val thumbnailUrl: String = "",
+    val videoId: String = "",
 )
 
 @Serializable
-data class KamalHomeSectionConfig(
-    val id: String = "",
+data class KamalNewSongCard(
     val title: String = "",
-    val style: String = "CARDS",
-    val cardWidthDp: Int = 158,
-    val cardHeightDp: Int = 146,
-    val cornerRadiusDp: Int = 20,
-    val spacingDp: Int = 12,
-    val borderWidthDp: Float = 1f,
-    val surfaceAlpha: Float = 0.94f,
-    val entranceAnim: String = "fade_up",
-    val idleAnim: String = "none",
-    val animDurationMs: Int = 460,
-    val staggerMs: Int = 65,
-    val items: List<KamalHomeItemConfig> = emptyList(),
+    val artist: String = "",
+    val coverLabel: String = "",
+    val cardHex: String = "#8BD400",
+    val textHex: String = "#110D16",
+    val thumbnailUrl: String = "",
+    val videoId: String = "",
 )
 
 @Serializable
-data class KamalMiniPlayerConfig(
-    val visible: Boolean = true,
-    val floating: Boolean = true,
-    val cornerRadiusDp: Int = 24,
-    val artCornerDp: Int = 14,
-    val horizontalMarginDp: Int = 14,
-    val bottomMarginDp: Int = 8,
-    val borderWidthDp: Float = 1f,
-    val surfaceHex: String = "#171128",
-    val borderHex: String = "#A78BFA",
-    val surfaceAlpha: Float = 0.94f,
-    val idleTitle: String = "Not playing",
-    val idleSubtitle: String = "Pick a track to begin listening",
-    val showProgress: Boolean = true,
-    val progressHeightDp: Int = 3,
-    val accentHex: String = "#A78BFA",
-    val entranceAnim: String = "fade_up",
-    val idleAnim: String = "breathe",
-    val animDurationMs: Int = 480,
-)
+data class KamalEditorialContent(
+    val artists: List<KamalEditorialArtist> = defaultArtists(),
+    val genres: List<KamalGenreTab> = defaultGenres(),
+    val tracks: List<KamalEditorialTrack> = defaultTracks(),
+    val newSongsDeck: List<KamalNewSongCard> = defaultNewSongsDeck(),
+) {
+    companion object {
+        fun defaultArtists(): List<KamalEditorialArtist> = listOf(
+            KamalEditorialArtist("Kendrick Lamar", "Artist", "", "#7C3AED", "Kendrick Lamar"),
+            KamalEditorialArtist("Billie Eilish", "Artist", "", "#A78BFA", "Billie Eilish"),
+            KamalEditorialArtist("The Weeknd", "Artist", "", "#E60C18", "The Weeknd"),
+            KamalEditorialArtist("Charli xcx", "Artist", "", "#8BD400", "Charli xcx"),
+        )
 
-@Serializable
-data class KamalNavBarConfig(
-    val floating: Boolean = false,
-    val cornerRadiusDp: Int = 0,
-    val horizontalMarginDp: Int = 0,
-    val bottomMarginDp: Int = 0,
-    val heightDp: Int = 66,
-    val surfaceHex: String = "#0D0818",
-    val borderHex: String = "#A78BFA",
-    val borderWidthDp: Float = 1f,
-    val indicatorCornerDp: Int = 14,
-    val accentHex: String = "#A78BFA",
-    val showLabels: Boolean = true,
-    val entranceAnim: String = "fade",
-    val idleAnim: String = "none",
-    val animDurationMs: Int = 420,
-)
+        fun defaultGenres(): List<KamalGenreTab> = listOf(
+            KamalGenreTab("for_you", "For you", 219),
+            KamalGenreTab("rock", "Rock", 240),
+            KamalGenreTab("hip_hop", "Hip-hop", 589),
+            KamalGenreTab("k_pop", "K-Pop", 719),
+        )
+
+        fun defaultTracks(): List<KamalEditorialTrack> = listOf(
+            KamalEditorialTrack("t_1", "Less than Zero", "The Weeknd", "for_you", "03:31", "#38BDF8"),
+            KamalEditorialTrack("t_2", "Was ich liebe", "Rammstein", "rock", "04:20", "#E5E7EB"),
+            KamalEditorialTrack("t_3", "Save Your Tears", "The Weeknd", "for_you", "03:17", "#E60C18"),
+            KamalEditorialTrack("t_4", "Go Ghost", "Jackson Wang", "k_pop", "02:20", "#E60C18"),
+            KamalEditorialTrack("t_5", "Homay", "AY YOLA", "hip_hop", "03:12", "#7C3AED"),
+            KamalEditorialTrack("t_6", "meant to be", "bbno$", "hip_hop", "02:46", "#A78BFA"),
+        )
+
+        fun defaultNewSongsDeck(): List<KamalNewSongCard> = listOf(
+            KamalNewSongCard("360", "Charli xcx", "brat", "#8BD400", "#110D16"),
+            KamalNewSongCard("Go Ghost", "Jackson Wang", "MAGIC MAN", "#E60C18", "#FFFFFF"),
+            KamalNewSongCard("Will of the People", "Muse", "MUSE", "#312E81", "#FFFFFF"),
+            KamalNewSongCard("Save Your Tears", "The Weeknd", "AFTER HOURS", "#18181B", "#F5F3FF"),
+        )
+    }
+}
 
 @Serializable
 data class KamalNavTabConfig(
@@ -137,44 +137,18 @@ data class KamalRemoteHomeConfig(
     val ok: Boolean = true,
     val version: Int = 1,
     val updatedAtMs: Long = 0L,
-    val theme: KamalHomeThemeConfig = KamalHomeThemeConfig(),
-    val header: KamalHomeHeaderConfig = KamalHomeHeaderConfig(),
-    val hero: KamalHomeHeroConfig = KamalHomeHeroConfig(),
-    val sections: List<KamalHomeSectionConfig> = defaultSections(),
-    val miniPlayer: KamalMiniPlayerConfig = KamalMiniPlayerConfig(),
-    val navBar: KamalNavBarConfig = KamalNavBarConfig(),
+    val appearance: KamalAppearanceConfig = KamalAppearanceConfig(),
+    val event: KamalEventConfig = KamalEventConfig(),
+    val editorial: KamalEditorialContent = KamalEditorialContent(),
     val navTabs: List<KamalNavTabConfig> = defaultTabs(),
 ) {
     companion object {
-        fun defaultSections(): List<KamalHomeSectionConfig> = listOf(
-            KamalHomeSectionConfig(
-                id = "quick_picks",
-                title = "Quick Picks",
-                style = "CARDS",
-                items = listOf(
-                    KamalHomeItemConfig("qp_1", "Midnight Lavender", "Lo-Fi · Chill Beats", "Mix", "#8B5CF6", "music"),
-                    KamalHomeItemConfig("qp_2", "Velvet Echoes", "Ambient · Electronic", "Live", "#A78BFA", "radio"),
-                    KamalHomeItemConfig("qp_3", "Obsidian Drift", "Late Night Vibes", "Focus", "#6D28D9", "explore"),
-                ),
-            ),
-            KamalHomeSectionConfig(
-                id = "spotlight",
-                title = "Studio Highlights",
-                style = "LIST",
-                cardHeightDp = 72,
-                cornerRadiusDp = 18,
-                entranceAnim = "spring_slide",
-                items = listOf(
-                    KamalHomeItemConfig("sp_1", "Web Synced Account", "Sign in cleanly across restarts", "Web", "#C4B5FD", "person"),
-                    KamalHomeItemConfig("sp_2", "Live Laptop Control", "Changes publish straight to Kamal on restart", "Studio", "#A78BFA", "settings"),
-                ),
-            ),
-        )
-
         fun defaultTabs(): List<KamalNavTabConfig> = listOf(
-            KamalNavTabConfig(id = "home", label = "Home", icon = "home", visible = true),
-            KamalNavTabConfig(id = "search", label = "Search", icon = "search", visible = true),
-            KamalNavTabConfig(id = "library", label = "Library", icon = "library", visible = true),
+            KamalNavTabConfig("home", "Home", "home", true),
+            KamalNavTabConfig("search", "Search", "search", true),
+            KamalNavTabConfig("library", "Your Library", "library", true),
+            KamalNavTabConfig("kamal", "Kamal", "kamal", true),
+            KamalNavTabConfig("create", "Create", "add", true),
         )
     }
 }
@@ -188,13 +162,14 @@ data class KamalRemoteHomeState(
 )
 
 /**
- * Fetches and caches live homepage geometry, curve, color, and animation settings
- * from the Kamal Web Studio backend on every app start/restart.
+ * Fetches and caches live background theme, event banner/drop, and editorial
+ * content from Kamal Studio on every app start/restart while locking the
+ * final editorial + vinyl design structure.
  */
 object KamalRemoteHomeRepository {
 
     private const val TAG = "KamalRemoteHome"
-    private const val PREF_NAME = "kamal_remote_home_cache"
+    private const val PREF_NAME = "kamal_remote_home_cache_v2"
     private const val KEY_CONFIG_JSON = "home_config_json"
     private const val KEY_LAST_SYNC_MS = "last_sync_ms"
 
@@ -249,16 +224,10 @@ object KamalRemoteHomeRepository {
 
                 Http.transportClient.newCall(req).execute().use { resp ->
                     val rawBody = resp.body?.string().orEmpty()
-                    if (!resp.isSuccessful) {
-                        error("HTTP ${resp.code}")
-                    }
-                    if (rawBody.trimStart().startsWith("<")) {
-                        error("Studio backend needs updated Apps Script deployment")
-                    }
+                    if (!resp.isSuccessful) error("HTTP ${resp.code}")
+                    if (rawBody.trimStart().startsWith("<")) error("Studio backend needs updated deployment")
                     val parsed = json.decodeFromString<KamalRemoteHomeConfig>(rawBody)
-                    if (!parsed.ok) {
-                        error("Remote config flagged ok=false")
-                    }
+                    if (!parsed.ok) error("Remote config flagged ok=false")
                     parsed
                 }
             }
@@ -280,7 +249,7 @@ object KamalRemoteHomeRepository {
                 error = null,
             )
         }.onFailure { err ->
-            DebugLog.w(TAG, "Failed to refresh remote homepage config", err)
+            DebugLog.w(TAG, "Failed to refresh remote config", err)
             _state.value = _state.value.copy(
                 isRefreshing = false,
                 error = err.message,

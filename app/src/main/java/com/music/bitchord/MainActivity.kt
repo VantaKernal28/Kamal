@@ -107,6 +107,7 @@ private fun KamalApp(
         } else {
             val webUser = remember(completed) { KamalWebAuth.activeUser(context) }
             KamalHomeShell(
+                viewModel = viewModel,
                 displayName = ListenTogether.nickname()
                     .ifBlank { webUser?.displayName.orEmpty() }
                     .ifBlank { account?.name.orEmpty() },

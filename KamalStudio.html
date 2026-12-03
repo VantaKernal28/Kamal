@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kamal Studio</title>
+  <title>Kamal · Background &amp; Events Studio</title>
   <style>
     :root {
       --bg: #07050D;
@@ -19,7 +19,6 @@
       --danger: #FCA5A5;
       --ok: #86EFAC;
     }
-
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; }
     body {
@@ -30,26 +29,22 @@
       flex-direction: column;
       overflow: hidden;
     }
-
-    /* Top bar */
     .topbar {
       height: 58px;
-      padding: 0 20px;
-      background: rgba(16, 12, 28, 0.92);
+      padding: 0 22px;
+      background: rgba(16, 12, 28, 0.94);
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
       flex-shrink: 0;
-      backdrop-filter: blur(16px);
     }
     .brand { display: flex; align-items: center; gap: 12px; }
     .brand img { height: 24px; }
     .ver-pill {
       font-size: 11px;
       font-weight: 600;
-      letter-spacing: 0.4px;
       padding: 4px 10px;
       border-radius: 999px;
       background: rgba(167, 139, 250, 0.14);
@@ -73,16 +68,10 @@
       padding: 6px 14px;
       border-radius: 9px;
       cursor: pointer;
-      transition: 0.15s ease;
     }
-    .seg-btn.active {
-      background: var(--card);
-      color: var(--text);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-    }
+    .seg-btn.active { background: var(--card); color: var(--text); }
     .top-actions { display: flex; align-items: center; gap: 8px; }
-    .status-text { font-size: 12px; margin-right: 4px; color: var(--ok); max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
+    .status-text { font-size: 12px; margin-right: 4px; color: var(--ok); }
     button { font-family: inherit; }
     .btn {
       border: 1px solid var(--border);
@@ -93,143 +82,122 @@
       padding: 7px 14px;
       border-radius: 999px;
       cursor: pointer;
-      transition: 0.14s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
     }
     .btn:hover { border-color: var(--border-strong); background: var(--card); }
-    .btn-primary {
-      background: var(--lav-soft);
-      color: #120A24;
-      border-color: transparent;
-    }
-    .btn-primary:hover { filter: brightness(1.06); background: var(--lav-soft); }
+    .btn-primary { background: var(--lav-soft); color: #120A24; border-color: transparent; }
     .btn-sm { padding: 5px 10px; font-size: 11.5px; }
     .btn-danger {
       background: rgba(248, 113, 113, 0.12);
       border-color: rgba(248, 113, 113, 0.28);
       color: var(--danger);
     }
-    .btn-danger:hover { background: rgba(248, 113, 113, 0.2); border-color: rgba(248, 113, 113, 0.5); }
 
-    /* Workspace Grid */
-    .workspace {
+    .studio-grid {
       flex: 1;
       display: grid;
-      grid-template-columns: 268px 1fr 376px;
+      grid-template-columns: 1fr 420px;
       min-height: 0;
     }
-    .workspace.hidden { display: none; }
-
-    .sidebar {
+    .studio-grid.hidden { display: none; }
+    .controls-pane {
       background: var(--surface);
       border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-    }
-    .inspector {
-      background: var(--surface);
-      border-left: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-    }
-    .pane-head {
-      padding: 14px 16px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.8px;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-    .pane-scroll {
-      flex: 1;
       overflow-y: auto;
-      padding: 12px;
+      padding: 22px 26px;
     }
-    .pane-scroll::-webkit-scrollbar,
-    .phone-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
-    .pane-scroll::-webkit-scrollbar-thumb,
-    .phone-scroll::-webkit-scrollbar-thumb { background: rgba(167, 139, 250, 0.22); border-radius: 999px; }
-
-    /* Layer Tree */
-    .layer-group-title {
-      font-size: 10.5px;
-      font-weight: 700;
-      letter-spacing: 0.9px;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin: 14px 6px 6px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .layer-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 9px 10px;
-      border-radius: 12px;
-      cursor: pointer;
-      border: 1px solid transparent;
-      margin-bottom: 4px;
-      transition: 0.12s ease;
-      font-size: 13px;
-    }
-    .layer-item:hover { background: rgba(255, 255, 255, 0.03); }
-    .layer-item.selected {
-      background: rgba(167, 139, 250, 0.14);
-      border-color: rgba(167, 139, 250, 0.42);
-      color: #fff;
-    }
-    .layer-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
-    .layer-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--lav); flex-shrink: 0; }
-    .layer-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .layer-sub { font-size: 11px; color: var(--muted); }
-    .layer-btns { display: flex; gap: 3px; opacity: 0.72; }
-    .layer-item:hover .layer-btns { opacity: 1; }
-    .icon-mini {
-      width: 22px; height: 22px; border-radius: 7px; border: 0;
-      background: rgba(255,255,255,0.06); color: var(--muted);
-      cursor: pointer; font-size: 11px; display: inline-flex; align-items: center; justify-content: center;
-    }
-    .icon-mini:hover { background: rgba(167, 139, 250, 0.25); color: #fff; }
-
-    /* Center Phone Stage */
-    .stage {
+    .stage-pane {
       background:
-        radial-gradient(circle at 50% 35%, rgba(124, 58, 237, 0.13), transparent 55%),
+        radial-gradient(circle at 50% 42%, rgba(167, 139, 250, 0.14), transparent 56%),
         radial-gradient(rgba(167, 139, 250, 0.08) 1px, transparent 1px);
       background-size: 100% 100%, 22px 22px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 18px;
-      position: relative;
+      padding: 16px;
       overflow: auto;
     }
-    .stage-toolbar {
+
+    .group {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .group-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--lav-soft);
+      margin-bottom: 14px;
       display: flex;
-      gap: 8px;
-      margin-bottom: 12px;
+      justify-content: space-between;
       align-items: center;
     }
+    .preset-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .preset-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .preset-card.active { border-color: var(--lav-soft); background: rgba(167, 139, 250, 0.16); }
+    .preset-dots { display: flex; gap: 4px; margin-bottom: 7px; }
+    .preset-dots span { width: 14px; height: 14px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.2); }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .field { margin-bottom: 11px; }
+    .field:last-child { margin-bottom: 0; }
+    .field-label { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-bottom: 5px; }
+    input[type="text"], input[type="password"], input[type="email"], input[type="number"], select, textarea {
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      outline: none;
+      font-family: inherit;
+    }
+    input[type="color"] {
+      width: 100%; height: 34px; border: 1px solid var(--border);
+      border-radius: 10px; background: var(--card); padding: 2px; cursor: pointer;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--lav); }
+    .toggle-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 10px; }
+    .switch {
+      appearance: none; width: 38px; height: 22px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--border); position: relative; cursor: pointer;
+    }
+    .switch::after {
+      content: ""; position: absolute; width: 16px; height: 16px; border-radius: 999px;
+      background: var(--muted); top: 2px; left: 2px; transition: 0.15s;
+    }
+    .switch:checked { background: var(--lav); }
+    .switch:checked::after { transform: translateX(16px); background: #120A24; }
+    .row-card {
+      background: rgba(255,255,255,0.025);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+
+    /* Live Phone Frame */
     .phone-frame {
-      width: 368px;
-      height: 700px;
-      max-height: calc(100vh - 140px);
-      background: #05030A;
-      border: 2px solid #302454;
+      width: 344px;
+      height: 682px;
+      max-height: calc(100vh - 134px);
+      background: #06040C;
+      border: 2px solid #2F2452;
       border-radius: 40px;
-      padding: 12px;
-      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255,255,255,0.04) inset;
+      padding: 11px;
+      box-shadow: 0 28px 70px rgba(0,0,0,0.75);
       display: flex;
       flex-direction: column;
     }
@@ -240,168 +208,15 @@
       display: flex;
       flex-direction: column;
       position: relative;
+      transition: background 0.25s ease;
     }
-    .phone-status-bar {
-      height: 22px;
-      padding: 6px 18px 0;
-      display: flex;
-      justify-content: space-between;
-      font-size: 10px;
-      font-weight: 600;
-      color: rgba(255,255,255,0.72);
-      flex-shrink: 0;
-    }
-    .phone-header {
-      padding: 10px 16px 8px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      cursor: pointer;
-      border: 1.5px solid transparent;
-      border-radius: 14px;
-      margin: 4px 6px 0;
-      transition: border-color 0.15s;
-    }
-    .phone-header:hover, .selectable:hover { outline: 1px dashed rgba(196, 181, 253, 0.4); }
-    .selected-ring { outline: 2px solid #C4B5FD !important; outline-offset: 2px; }
+    @keyframes vinylSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
-    .phone-scroll {
-      flex: 1;
-      overflow-y: auto;
-      padding: 8px 14px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .p-section-title { font-size: 14px; font-weight: 700; color: #fff; margin: 0 0 8px 2px; }
-    .p-cards-row { display: flex; overflow-x: auto; padding-bottom: 4px; }
-    .p-grid { display: grid; grid-template-columns: 1fr 1fr; }
-    .p-chips-row { display: flex; flex-wrap: wrap; }
-
-    /* Inspector Controls */
-    .group {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
-      margin-bottom: 12px;
-    }
-    .group-title {
-      font-size: 11.5px;
-      font-weight: 700;
-      letter-spacing: 0.7px;
-      text-transform: uppercase;
-      color: var(--lav-soft);
-      margin-bottom: 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .field { margin-bottom: 11px; }
-    .field:last-child { margin-bottom: 0; }
-    .field-label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11.5px;
-      color: var(--muted);
-      margin-bottom: 5px;
-      font-weight: 500;
-    }
-    .field-val { color: var(--lav-soft); font-weight: 600; font-variant-numeric: tabular-nums; }
-    input[type="text"], input[type="password"], input[type="email"], select {
-      width: 100%;
-      background: var(--card);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 12.5px;
-      outline: none;
-    }
-    input[type="text"]:focus, select:focus { border-color: var(--lav); }
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--lav);
-      cursor: pointer;
-    }
-    input[type="color"] {
-      width: 34px; height: 30px; border: 1px solid var(--border);
-      border-radius: 8px; background: var(--card); padding: 2px; cursor: pointer;
-    }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip {
-      background: var(--card);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 5px 10px;
-      border-radius: 9px;
-      cursor: pointer;
-    }
-    .chip.active {
-      background: rgba(167, 139, 250, 0.22);
-      border-color: var(--lav-soft);
-      color: #fff;
-    }
-    .swatch-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-    .swatch {
-      width: 22px; height: 22px; border-radius: 999px; cursor: pointer;
-      border: 2px solid rgba(255,255,255,0.2); transition: transform 0.12s;
-    }
-    .swatch:hover { transform: scale(1.12); }
-    .toggle-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 12.5px;
-      padding: 4px 0;
-    }
-    .switch {
-      appearance: none;
-      width: 38px; height: 22px; border-radius: 999px;
-      background: var(--card); border: 1px solid var(--border);
-      position: relative; cursor: pointer; transition: 0.15s;
-    }
-    .switch::after {
-      content: ""; position: absolute; width: 16px; height: 16px; border-radius: 999px;
-      background: var(--muted); top: 2px; left: 2px; transition: 0.15s;
-    }
-    .switch:checked { background: var(--lav); border-color: var(--lav-soft); }
-    .switch:checked::after { transform: translateX(16px); background: #120A24; }
-
-    .item-editor-card {
-      background: rgba(255,255,255,0.025);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      margin-bottom: 8px;
-    }
-
-    /* Other Views (Auth / Settings) */
-    .full-view {
-      flex: 1;
-      overflow-y: auto;
-      padding: 28px;
-      max-width: 1080px;
-      width: 100%;
-      margin: 0 auto;
-    }
+    .full-view { flex: 1; overflow-y: auto; padding: 26px; max-width: 1040px; width: 100%; margin: 0 auto; }
     .full-view.hidden { display: none; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 11px 12px; border-bottom: 1px solid var(--border); text-align: left; }
-    th { color: var(--lav-soft); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.6px; }
-
-    /* Live CSS Preview Animations */
-    @keyframes kFade { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes kFadeUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
-    @keyframes kScalePop { from { opacity: 0; transform: scale(0.86); } to { opacity: 1; transform: scale(1); } }
-    @keyframes kSpringSlide { 0% { opacity: 0; transform: translateX(24px); } 70% { opacity: 1; transform: translateX(-3px); } 100% { opacity: 1; transform: translateX(0); } }
-    @keyframes kBreathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.022); } }
-    @keyframes kFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-    @keyframes kPulseGlow { 0%, 100% { box-shadow: 0 0 0 rgba(167,139,250,0); } 50% { box-shadow: 0 0 20px rgba(167,139,250,0.34); } }
-    @keyframes kShimmer { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.16); } }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--lav-soft); font-size: 11.5px; text-transform: uppercase; }
   </style>
 </head>
 <body>
@@ -412,108 +227,67 @@
     </div>
 
     <div class="seg-bar">
-      <button class="seg-btn active" onclick="setMainView('studio', this)">Design Studio</button>
+      <button class="seg-btn active" onclick="setMainView('appearance', this)">Background &amp; Events</button>
+      <button class="seg-btn" onclick="setMainView('editorial', this)">Artists &amp; Tracks</button>
       <button class="seg-btn" onclick="setMainView('users', this)">Web Users &amp; Auth</button>
       <button class="seg-btn" onclick="setMainView('settings', this)">Settings</button>
     </div>
 
     <div class="top-actions">
       <span class="status-text" id="statusMsg"></span>
-      <button class="btn btn-sm" onclick="replayAnimations()">Replay Motion</button>
       <button class="btn btn-sm" onclick="loadHome()">Refresh</button>
       <button class="btn btn-primary" onclick="publish()">Publish Live</button>
     </div>
   </header>
 
-  <!-- DESIGN STUDIO 3-PANE WORKSPACE -->
-  <main class="workspace" id="view-studio">
-    <!-- LEFT: LAYERS -->
-    <aside class="sidebar">
-      <div class="pane-head">
-        <span>Layers</span>
-        <button class="btn btn-sm" onclick="addSection()">+ Section</button>
-      </div>
-      <div class="pane-scroll" id="layerTree"></div>
-    </aside>
+  <!-- APPEARANCE / EVENTS / EDITORIAL WORKSPACE -->
+  <main class="studio-grid" id="view-studio">
+    <section class="controls-pane" id="controlsPane"></section>
 
-    <!-- CENTER: INTERACTIVE PHONE CANVAS -->
-    <section class="stage">
-      <div class="stage-toolbar">
-        <span style="font-size:12px;color:var(--muted)">Click any element on the phone to edit shape, curve &amp; motion</span>
+    <aside class="stage-pane">
+      <div class="seg-bar" style="margin-bottom:12px">
+        <button class="seg-btn active" id="pvBtnHome" onclick="setPhoneScreen('home')">Artists Home</button>
+        <button class="seg-btn" id="pvBtnNew" onclick="setPhoneScreen('new')">New Songs</button>
+        <button class="seg-btn" id="pvBtnPlayer" onclick="setPhoneScreen('player')">Vinyl Player</button>
       </div>
       <div class="phone-frame">
         <div class="phone-screen" id="phoneScreen"></div>
       </div>
-    </section>
-
-    <!-- RIGHT: INSPECTOR -->
-    <aside class="inspector">
-      <div class="pane-head">
-        <span id="inspectorTitle">Inspector</span>
-        <span style="font-size:11px;color:var(--lav-soft)" id="inspectorSubtitle"></span>
-      </div>
-      <div class="pane-scroll" id="inspectorBody"></div>
     </aside>
   </main>
 
-  <!-- WEB USERS & AUTH TESTER -->
+  <!-- WEB USERS & AUTH -->
   <section class="full-view hidden" id="view-users">
     <div class="group">
-      <div class="group-title">
-        <span>Registered Web Accounts</span>
-        <button class="btn btn-sm" onclick="loadUsers()">Reload Users</button>
-      </div>
+      <div class="group-title"><span>Registered Web Accounts</span><button class="btn btn-sm" onclick="loadUsers()">Reload Users</button></div>
       <table>
         <thead><tr><th>Name</th><th>Email</th><th>Created</th><th>Last Sign-In</th></tr></thead>
-        <tbody id="usersBody"><tr><td colspan="4" style="color:var(--muted)">Click Reload Users to fetch live accounts.</td></tr></tbody>
+        <tbody id="usersBody"><tr><td colspan="4" style="color:var(--muted)">Loading...</td></tr></tbody>
       </table>
     </div>
-
     <div class="group">
       <div class="group-title"><span>Live Web Sign-In / Sign-Up Tester</span></div>
       <div class="grid2">
-        <div class="field">
-          <div class="field-label">Mode</div>
-          <select id="authMode" onchange="toggleAuthName()">
-            <option value="login">Log In</option>
-            <option value="signup">Sign Up</option>
-          </select>
-        </div>
-        <div class="field" id="authNameWrap" style="display:none">
-          <div class="field-label">Display Name</div>
-          <input type="text" id="authName" placeholder="Kamal Listener">
-        </div>
-        <div class="field">
-          <div class="field-label">Email</div>
-          <input type="email" id="authEmail" placeholder="you@example.com">
-        </div>
-        <div class="field">
-          <div class="field-label">Password</div>
-          <input type="password" id="authPass" placeholder="6+ characters">
-        </div>
+        <div class="field"><div class="field-label">Mode</div><select id="authMode" onchange="toggleAuthName()"><option value="login">Log In</option><option value="signup">Sign Up</option></select></div>
+        <div class="field" id="authNameWrap" style="display:none"><div class="field-label">Display Name</div><input type="text" id="authName" placeholder="Kamal Listener"></div>
+        <div class="field"><div class="field-label">Email</div><input type="email" id="authEmail" placeholder="you@example.com"></div>
+        <div class="field"><div class="field-label">Password</div><input type="password" id="authPass" placeholder="6+ characters"></div>
       </div>
       <div style="margin-top:12px;display:flex;gap:12px;align-items:center">
-        <button class="btn btn-primary" onclick="testWebAuth()">Run Web Auth</button>
+        <button class="btn btn-primary" onclick="testWebAuth()">Submit</button>
         <span id="authResult" style="font-size:13px"></span>
       </div>
     </div>
   </section>
 
-  <!-- ENDPOINT & PASSCODE SETTINGS -->
+  <!-- SETTINGS -->
   <section class="full-view hidden" id="view-settings">
     <div class="group" style="max-width:640px">
-      <div class="group-title"><span>Connection &amp; Security</span></div>
-      <div class="field">
-        <div class="field-label">Google Apps Script Web App URL (/exec)</div>
-        <input type="text" id="endpointInput">
-      </div>
-      <div class="field">
-        <div class="field-label">Studio Key (optional, saved locally in browser)</div>
-        <input type="password" id="studioKeyInput" placeholder="Leave blank if no passcode set">
-      </div>
-      <div style="display:flex;gap:10px;margin-top:14px">
-        <button class="btn btn-primary" onclick="saveSettings()">Save &amp; Sync</button>
-        <button class="btn" onclick="resetToDefaults()">Reset Layout to Default</button>
+      <div class="group-title"><span>Studio Connection &amp; Passcode</span></div>
+      <div class="field"><div class="field-label">Apps Script /exec URL</div><input type="text" id="endpointInput"></div>
+      <div class="field"><div class="field-label">Studio Key (optional)</div><input type="password" id="studioKeyInput"></div>
+      <div style="display:flex;gap:10px;margin-top:12px">
+        <button class="btn btn-primary" onclick="saveSettings()">Save &amp; Reload</button>
       </div>
     </div>
   </section>
@@ -521,32 +295,16 @@
   <script>
     var DEFAULT_ENDPOINT = "https://script.google.com/macros/s/AKfycbzSGhIWSmZrV16LMMkTLW8nY3MwnaENJbI5VpwmoUYaCSiAhIgFUvCL92gH427HTZazdQ/exec";
     var LOGO_URL = "https://raw.githubusercontent.com/VantaKernal28/Kamal/devtest/Logo.png";
-    var SWATCHES = ["#A78BFA", "#C4B5FD", "#8B5CF6", "#E879F9", "#38BDF8", "#34D399", "#FB7185", "#FBBF24", "#171128", "#090612"];
-    var ICONS = {
-      home: "🏠", search: "🔍", library: "📚", explore: "🧭",
-      radio: "📻", favorite: "💜", person: "👤", settings: "⚙️",
-      music: "🎵", album: "💿", queue: "🎶", headphones: "🎧"
-    };
-    var ENTRANCE_ANIMS = [
-      { id: "none", label: "None" },
-      { id: "fade", label: "Fade" },
-      { id: "fade_up", label: "Slide Up" },
-      { id: "scale_pop", label: "Scale Pop" },
-      { id: "spring_slide", label: "Spring Slide" }
-    ];
-    var IDLE_ANIMS = [
-      { id: "none", label: "Still" },
-      { id: "breathe", label: "Breathe" },
-      { id: "float", label: "Float" },
-      { id: "pulse_glow", label: "Pulse Glow" },
-      { id: "shimmer", label: "Shimmer" }
+    var PRESETS = [
+      { id: "editorial_classic", name: "Editorial Classic", homeBgHex: "#F2CA27", homeInkHex: "#110D16", newSongsBgHex: "#FAFAFA", newSongsInkHex: "#110D16", newSongsSpotlightHex: "#8BD400", playerBgHex: "#E60C18", playerInkHex: "#110D16", kamalAccentHex: "#A78BFA" },
+      { id: "kamal_lavender", name: "Kamal Lavender", homeBgHex: "#C4B5FD", homeInkHex: "#120B24", newSongsBgHex: "#F5F3FF", newSongsInkHex: "#120B24", newSongsSpotlightHex: "#7C3AED", playerBgHex: "#24134A", playerInkHex: "#F5F3FF", kamalAccentHex: "#A78BFA" },
+      { id: "midnight_velvet", name: "Midnight Velvet", homeBgHex: "#120C22", homeInkHex: "#F5F3FF", newSongsBgHex: "#090612", newSongsInkHex: "#F5F3FF", newSongsSpotlightHex: "#A78BFA", playerBgHex: "#1E1138", playerInkHex: "#FFFFFF", kamalAccentHex: "#C4B5FD" },
+      { id: "mint_paper", name: "Mint Drop", homeBgHex: "#6EE7B7", homeInkHex: "#091A14", newSongsBgHex: "#ECFDF5", newSongsInkHex: "#091A14", newSongsSpotlightHex: "#10B981", playerBgHex: "#064E3B", playerInkHex: "#ECFDF5", kamalAccentHex: "#A78BFA" }
     ];
 
     var config = null;
-    var selected = { type: "hero", index: 0 };
-    var previewTabId = "home";
-    var previewPlaying = false;
-    var animNonce = 1;
+    var activeSubView = "appearance";
+    var phoneScreenMode = "home";
 
     function getEndpoint() {
       return (localStorage.getItem("kamal_endpoint_url") || DEFAULT_ENDPOINT).trim();
@@ -555,24 +313,31 @@
     document.getElementById("studioKeyInput").value = localStorage.getItem("kamal_studio_key") || "";
 
     function esc(s) {
-      return String(s == null ? "" : s)
-        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
     }
-
     function setStatus(msg, isErr) {
       var el = document.getElementById("statusMsg");
       el.style.color = isErr ? "var(--danger)" : "var(--ok)";
       el.textContent = msg;
     }
 
-    function setMainView(name, btn) {
-      document.getElementById("view-studio").classList.toggle("hidden", name !== "studio");
-      document.getElementById("view-users").classList.toggle("hidden", name !== "users");
-      document.getElementById("view-settings").classList.toggle("hidden", name !== "settings");
-      document.querySelectorAll(".seg-btn").forEach(function (b) { b.classList.remove("active"); });
+    function setMainView(view, btn) {
+      document.querySelectorAll(".topbar .seg-btn").forEach(function (b) { b.classList.remove("active"); });
       if (btn) btn.classList.add("active");
-      if (name === "users") loadUsers();
+      var isStudio = view === "appearance" || view === "editorial";
+      document.getElementById("view-studio").classList.toggle("hidden", !isStudio);
+      document.getElementById("view-users").classList.toggle("hidden", view !== "users");
+      document.getElementById("view-settings").classList.toggle("hidden", view !== "settings");
+      if (isStudio) { activeSubView = view; renderControls(); }
+      if (view === "users") loadUsers();
+    }
+
+    function setPhoneScreen(m) {
+      phoneScreenMode = m;
+      document.getElementById("pvBtnHome").classList.toggle("active", m === "home");
+      document.getElementById("pvBtnNew").classList.toggle("active", m === "new");
+      document.getElementById("pvBtnPlayer").classList.toggle("active", m === "player");
+      renderPhone();
     }
 
     function saveSettings() {
@@ -592,26 +357,26 @@
 
     function normalizeConfig(raw) {
       var c = raw || {};
-      c.theme = Object.assign({ bgTopHex: "#160F29", bgBottomHex: "#05030A", accentHex: "#A78BFA", surfaceHex: "#171128" }, c.theme);
-      c.header = Object.assign({ showLogo: true, logoHeightDp: 28, badgeText: "Kamal Live", badgeCornerDp: 999, greetingTemplate: "Welcome, {name}", subtitle: "Live web layout · updates on restart", showSyncDot: true }, c.header);
-      c.hero = Object.assign({ visible: true, eyebrow: "KAMAL LIVE", title: "Crafted for Deep Listening", subtitle: "Reshape cards, curves, and animations live.", ctaLabel: "Open Search", ctaTab: "search", accentHex: "#A78BFA", gradientEndHex: "#100B1E", borderHex: "#A78BFA", cornerRadiusDp: 22, borderWidthDp: 1, surfaceAlpha: 0.96, paddingDp: 20, minHeightDp: 140, alignment: "start", entranceAnim: "fade_up", idleAnim: "pulse_glow", animDurationMs: 520 }, c.hero);
-      c.miniPlayer = Object.assign({ visible: true, floating: true, cornerRadiusDp: 24, artCornerDp: 14, horizontalMarginDp: 14, bottomMarginDp: 8, borderWidthDp: 1, surfaceHex: "#171128", borderHex: "#A78BFA", surfaceAlpha: 0.94, idleTitle: "Not playing", idleSubtitle: "Pick a track to begin listening", showProgress: true, progressHeightDp: 3, accentHex: "#A78BFA", entranceAnim: "fade_up", idleAnim: "breathe", animDurationMs: 480 }, c.miniPlayer);
-      c.navBar = Object.assign({ floating: false, cornerRadiusDp: 26, horizontalMarginDp: 14, bottomMarginDp: 10, heightDp: 66, surfaceHex: "#0D0818", borderHex: "#A78BFA", borderWidthDp: 1, indicatorCornerDp: 14, accentHex: "#A78BFA", showLabels: true, entranceAnim: "fade", idleAnim: "none", animDurationMs: 420 }, c.navBar);
-      c.sections = (c.sections || []).map(function (sec) {
-        return Object.assign({ style: "CARDS", cardWidthDp: 158, cardHeightDp: 146, cornerRadiusDp: 20, spacingDp: 12, borderWidthDp: 1, surfaceAlpha: 0.94, entranceAnim: "fade_up", idleAnim: "none", animDurationMs: 460, staggerMs: 65, items: [] }, sec);
-      });
-      c.navTabs = c.navTabs || [{ id: "home", label: "Home", icon: "home", visible: true }];
+      c.appearance = Object.assign({}, PRESETS[0], { presetId: "editorial_classic", miniPlayerBgHex: "#2A2632", navBarBgHex: "#121016", vinylRpmSpeed: 1.0, motionStyle: "fluid" }, c.appearance);
+      c.event = Object.assign({ enabled: true, badge: "KAMAL LIVE", title: "Kamal Editorial Release", subtitle: "Live theme backgrounds & drops controlled from your laptop", details: "Switch backgrounds anytime — every restart syncs live.", bannerHex: "#19122E", accentHex: "#C4B5FD", ctaLabel: "Open Player", ctaTarget: "player" }, c.event);
+      c.editorial = Object.assign({
+        artists: [{ name: "Kendrick Lamar", subtitle: "Artist", accentHex: "#7C3AED", imageUrl: "" }, { name: "Billie Eilish", subtitle: "Artist", accentHex: "#A78BFA", imageUrl: "" }],
+        genres: [{ id: "for_you", label: "For you", count: 219 }, { id: "rock", label: "Rock", count: 240 }, { id: "hip_hop", label: "Hip-hop", count: 589 }, { id: "k_pop", label: "K-Pop", count: 719 }],
+        tracks: [{ title: "Less than Zero", artist: "The Weeknd", genre: "for_you", durationText: "03:31", accentHex: "#38BDF8" }, { title: "Was ich liebe", artist: "Rammstein", genre: "rock", durationText: "04:20", accentHex: "#E5E7EB" }, { title: "Go Ghost", artist: "Jackson Wang", genre: "k_pop", durationText: "02:20", accentHex: "#E60C18" }],
+        newSongsDeck: [{ title: "360", artist: "Charli xcx", coverLabel: "brat", cardHex: "#8BD400", textHex: "#110D16" }]
+      }, c.editorial);
       return c;
     }
 
     async function loadHome() {
-      setStatus("Syncing...", false);
+      setStatus("Loading...", false);
       try {
         var res = await apiPost({ action: "home_get" });
-        if (!res.ok || !res.config) throw new Error(res.error || "Failed to load");
+        if (!res.ok || !res.config) throw new Error(res.error || "Failed");
         config = normalizeConfig(res.config);
         document.getElementById("verPill").textContent = "Live v" + config.version;
-        renderAll();
+        renderControls();
+        renderPhone();
         setStatus("Synced", false);
       } catch (err) {
         setStatus(err.message || String(err), true);
@@ -622,536 +387,193 @@
       if (!config) return;
       setStatus("Publishing...", false);
       try {
-        var res = await apiPost({
-          action: "home_save",
-          config: config,
-          studioKey: localStorage.getItem("kamal_studio_key") || ""
-        });
-        if (!res.ok) throw new Error(res.error || "Publish failed");
+        var res = await apiPost({ action: "home_save", config: config, studioKey: localStorage.getItem("kamal_studio_key") || "" });
+        if (!res.ok) throw new Error(res.error || "Failed");
         config = normalizeConfig(res.config);
         document.getElementById("verPill").textContent = "Live v" + config.version;
-        renderAll();
         setStatus("Published v" + config.version + " live!", false);
+        renderControls();
+        renderPhone();
       } catch (err) {
         setStatus(err.message || String(err), true);
       }
     }
 
-    function resetToDefaults() {
-      config = normalizeConfig({});
-      renderAll();
-      setStatus("Reset locally (click Publish Live to save)", false);
+    function applyPreset(id) {
+      var p = PRESETS.find(function (x) { return x.id === id; });
+      if (!p) return;
+      Object.assign(config.appearance, {
+        presetId: p.id,
+        homeBgHex: p.homeBgHex, homeInkHex: p.homeInkHex,
+        newSongsBgHex: p.newSongsBgHex, newSongsInkHex: p.newSongsInkHex,
+        newSongsSpotlightHex: p.newSongsSpotlightHex,
+        playerBgHex: p.playerBgHex, playerInkHex: p.playerInkHex,
+        kamalAccentHex: p.kamalAccentHex
+      });
+      renderControls(); renderPhone();
     }
 
-    function selectLayer(type, index) {
-      selected = { type: type, index: index || 0 };
-      renderLayers();
-      renderPhone(false);
-      renderInspector();
-    }
-
-    function replayAnimations() {
-      animNonce++;
-      renderPhone(true);
-    }
-
-    function renderAll() {
-      renderLayers();
-      renderPhone(false);
-      renderInspector();
-    }
-
-    /* ==================== LEFT LAYERS ==================== */
-    function renderLayers() {
+    function renderControls() {
       if (!config) return;
+      var pane = document.getElementById("controlsPane");
       var h = [];
-      function item(type, idx, name, sub, dotHex, btns) {
-        var sel = selected.type === type && (type !== "section" || selected.index === idx);
-        return '<div class="layer-item ' + (sel ? 'selected' : '') + '" onclick="selectLayer(\'' + type + '\',' + (idx || 0) + ')">' +
-          '<div class="layer-left"><span class="layer-dot" style="background:' + esc(dotHex || '#A78BFA') + '"></span>' +
-          '<div style="min-width:0"><div class="layer-name">' + esc(name) + '</div>' +
-          (sub ? '<div class="layer-sub">' + esc(sub) + '</div>' : '') + '</div></div>' +
-          (btns ? '<div class="layer-btns" onclick="event.stopPropagation()">' + btns + '</div>' : '') +
-        '</div>';
-      }
 
-      h.push('<div class="layer-group-title"><span>Global</span></div>');
-      h.push(item("theme", 0, "Theme & Backdrop", config.theme.bgTopHex + " → " + config.theme.bgBottomHex, config.theme.accentHex));
-      h.push(item("header", 0, "Header", config.header.badgeText, "#C4B5FD"));
-      h.push(item("hero", 0, "Hero Banner", config.hero.visible ? (config.hero.cornerRadiusDp + "dp · " + config.hero.idleAnim) : "Hidden", config.hero.accentHex));
+      if (activeSubView === "appearance") {
+        var ap = config.appearance;
+        var ev = config.event;
+        h.push('<div class="group"><div class="group-title"><span>Theme Background Presets (Exact Layout Kept)</span></div><div class="preset-grid">');
+        PRESETS.forEach(function (p) {
+          h.push('<button class="preset-card ' + (ap.presetId === p.id ? 'active' : '') + '" onclick="applyPreset(\'' + p.id + '\')">' +
+            '<div class="preset-dots"><span style="background:' + p.homeBgHex + '"></span><span style="background:' + p.newSongsBgHex + '"></span><span style="background:' + p.playerBgHex + '"></span><span style="background:' + p.kamalAccentHex + '"></span></div>' +
+            '<div style="font-size:12px;font-weight:600;color:#fff">' + esc(p.name) + '</div></button>');
+        });
+        h.push('</div>');
+        h.push('<div class="grid3">' +
+          '<div class="field"><div class="field-label">Artists Home Bg</div><input type="color" value="' + esc(ap.homeBgHex) + '" oninput="config.appearance.presetId=\'custom\';config.appearance.homeBgHex=this.value;renderPhone()"></div>' +
+          '<div class="field"><div class="field-label">New Songs Bg</div><input type="color" value="' + esc(ap.newSongsBgHex) + '" oninput="config.appearance.presetId=\'custom\';config.appearance.newSongsBgHex=this.value;renderPhone()"></div>' +
+          '<div class="field"><div class="field-label">Vinyl Player Bg</div><input type="color" value="' + esc(ap.playerBgHex) + '" oninput="config.appearance.presetId=\'custom\';config.appearance.playerBgHex=this.value;renderPhone()"></div>' +
+          '<div class="field"><div class="field-label">Home Ink Color</div><input type="color" value="' + esc(ap.homeInkHex) + '" oninput="config.appearance.homeInkHex=this.value;renderPhone()"></div>' +
+          '<div class="field"><div class="field-label">Player Ink Color</div><input type="color" value="' + esc(ap.playerInkHex) + '" oninput="config.appearance.playerInkHex=this.value;renderPhone()"></div>' +
+          '<div class="field"><div class="field-label">Kamal Accent</div><input type="color" value="' + esc(ap.kamalAccentHex) + '" oninput="config.appearance.kamalAccentHex=this.value;renderPhone()"></div>' +
+          '<div class="field"><div class="field-label">Spotlight Cover</div><input type="color" value="' + esc(ap.newSongsSpotlightHex) + '" oninput="config.appearance.newSongsSpotlightHex=this.value;renderPhone()"></div>' +
+          '<div class="field"><div class="field-label">Mini Player Bg</div><input type="color" value="' + esc(ap.miniPlayerBgHex) + '" oninput="config.appearance.miniPlayerBgHex=this.value;renderPhone()"></div>' +
+          '<div class="field"><div class="field-label">Vinyl Spin Speed (' + ap.vinylRpmSpeed + 'x)</div><input type="range" min="0.4" max="2.5" step="0.1" value="' + ap.vinylRpmSpeed + '" oninput="config.appearance.vinylRpmSpeed=Number(this.value);renderPhone()"></div>' +
+        '</div></div>');
 
-      h.push('<div class="layer-group-title"><span>Homepage Sections</span><button class="icon-mini" onclick="addSection()" title="Add Section">+</button></div>');
-      config.sections.forEach(function (sec, idx) {
-        var btns =
-          '<button class="icon-mini" onclick="moveSection(' + idx + ',-1)" title="Move Up">↑</button>' +
-          '<button class="icon-mini" onclick="moveSection(' + idx + ',1)" title="Move Down">↓</button>' +
-          '<button class="icon-mini" onclick="delSection(' + idx + ')" title="Delete">×</button>';
-        h.push(item("section", idx, sec.title, sec.style + " · " + sec.cornerRadiusDp + "dp · " + (sec.items || []).length + " items", "#A78BFA", btns));
-      });
-
-      h.push('<div class="layer-group-title"><span>Chrome &amp; Navigation</span></div>');
-      h.push(item("miniPlayer", 0, "Mini Player", (config.miniPlayer.floating ? "Floating" : "Docked") + " · " + config.miniPlayer.cornerRadiusDp + "dp", config.miniPlayer.accentHex));
-      h.push(item("navBar", 0, "Navigation Bar", (config.navBar.floating ? "Floating" : "Docked") + " · " + config.navTabs.filter(function(t){return t.visible;}).length + " tabs", config.navBar.accentHex));
-
-      document.getElementById("layerTree").innerHTML = h.join("");
-    }
-
-    function addSection() {
-      config.sections.push({
-        id: "sec_" + Date.now(),
-        title: "New Section",
-        style: "CARDS",
-        cardWidthDp: 158,
-        cardHeightDp: 146,
-        cornerRadiusDp: 20,
-        spacingDp: 12,
-        borderWidthDp: 1,
-        surfaceAlpha: 0.94,
-        entranceAnim: "fade_up",
-        idleAnim: "none",
-        animDurationMs: 460,
-        staggerMs: 65,
-        items: [
-          { id: "it_" + Date.now(), title: "Purple Haze", subtitle: "Ambient Mix", badge: "New", accentHex: "#A78BFA", icon: "music" },
-          { id: "it2_" + Date.now(), title: "Moonlight", subtitle: "Late Night", badge: "Mix", accentHex: "#8B5CF6", icon: "radio" }
-        ]
-      });
-      selected = { type: "section", index: config.sections.length - 1 };
-      renderAll();
-    }
-
-    function moveSection(idx, dir) {
-      var target = idx + dir;
-      if (target < 0 || target >= config.sections.length) return;
-      var tmp = config.sections[idx];
-      config.sections[idx] = config.sections[target];
-      config.sections[target] = tmp;
-      if (selected.type === "section" && selected.index === idx) selected.index = target;
-      renderAll();
-    }
-
-    function delSection(idx) {
-      config.sections.splice(idx, 1);
-      selected = { type: "hero", index: 0 };
-      renderAll();
-    }
-
-    /* ==================== CENTER PHONE PREVIEW ==================== */
-    function animCss(entrance, idle, durMs, delayMs, playEntrance) {
-      var parts = [];
-      if (playEntrance && entrance && entrance !== "none") {
-        var map = { fade: "kFade", fade_up: "kFadeUp", scale_pop: "kScalePop", spring_slide: "kSpringSlide" };
-        if (map[entrance]) parts.push(map[entrance] + " " + (durMs || 460) + "ms cubic-bezier(0.22,1,0.36,1) " + (delayMs || 0) + "ms both");
-      }
-      if (idle && idle !== "none") {
-        var imap = {
-          breathe: "kBreathe 2.3s ease-in-out infinite",
-          float: "kFloat 2.4s ease-in-out infinite",
-          pulse_glow: "kPulseGlow 1.9s ease-in-out infinite",
-          shimmer: "kShimmer 2s ease-in-out infinite"
-        };
-        if (imap[idle]) parts.push(imap[idle]);
-      }
-      return parts.length ? ("animation:" + parts.join(",") + ";") : "";
-    }
-
-    function renderPhone(playEntrance) {
-      if (!config) return;
-      var c = config;
-      var screen = document.getElementById("phoneScreen");
-      screen.style.background = "linear-gradient(180deg," + esc(c.theme.bgTopHex) + " 0%," + esc(c.theme.bgBottomHex) + " 100%)";
-
-      var out = [];
-      out.push('<div class="phone-status-bar"><span>9:41</span><span>5G · 100%</span></div>');
-
-      // Header
-      var headSel = selected.type === "header" ? " selected-ring" : "";
-      out.push('<div class="phone-header' + headSel + '" onclick="selectLayer(\'header\',0)">');
-      out.push(c.header.showLogo ? '<img src="' + LOGO_URL + '" style="height:' + Math.round(c.header.logoHeightDp * 0.78) + 'px">' : '<span></span>');
-      var badgeR = c.header.badgeCornerDp >= 900 ? 999 : c.header.badgeCornerDp;
-      out.push('<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:' + badgeR + 'px;background:' + esc(c.theme.accentHex) + '22;border:1px solid ' + esc(c.theme.accentHex) + '48;font-size:10.5px;color:#C4B5FD;font-weight:600">' +
-        (c.header.showSyncDot ? '<span style="width:6px;height:6px;border-radius:99px;background:#86EFAC"></span>' : '') +
-        esc(c.header.badgeText) + ' · v' + c.version + '</span></div>');
-
-      // Scrollable Body
-      out.push('<div class="phone-scroll">');
-      var greeting = (c.header.greetingTemplate || "").replace("{name}", "Kamal");
-      out.push('<div class="selectable' + headSel + '" style="padding:2px 4px;border-radius:8px;cursor:pointer" onclick="selectLayer(\'header\',0)">' +
-        '<div style="font-size:18px;font-weight:700">' + esc(greeting) + '</div>' +
-        (c.header.subtitle ? '<div style="font-size:11px;color:#9F96B8;margin-top:2px">' + esc(c.header.subtitle) + '</div>' : '') +
-      '</div>');
-
-      // Hero Banner
-      if (c.hero.visible) {
-        var hSel = selected.type === "hero" ? " selected-ring" : "";
-        var hr = c.hero.cornerRadiusDp >= 900 ? 999 : c.hero.cornerRadiusDp;
-        var alignCss = c.hero.alignment === "center" ? "text-align:center;align-items:center;" : "text-align:left;align-items:flex-start;";
-        var heroAnim = animCss(c.hero.entranceAnim, c.hero.idleAnim, c.hero.animDurationMs, 0, playEntrance);
-        out.push('<div class="selectable' + hSel + '" onclick="selectLayer(\'hero\',0)" style="' +
-          'border-radius:' + hr + 'px;padding:' + Math.round(c.hero.paddingDp * 0.85) + 'px;min-height:' + Math.round(c.hero.minHeightDp * 0.85) + 'px;' +
-          'display:flex;flex-direction:column;justify-content:center;cursor:pointer;' + alignCss +
-          'background:linear-gradient(135deg,' + esc(c.hero.accentHex) + '4D,#171128,' + esc(c.hero.gradientEndHex) + ');' +
-          'border:' + c.hero.borderWidthDp + 'px solid ' + esc(c.hero.borderHex) + '55;' +
-          'opacity:' + c.hero.surfaceAlpha + ';' + heroAnim + '">');
-        if (c.hero.eyebrow) out.push('<div style="font-size:9.5px;font-weight:700;letter-spacing:1.3px;color:#C4B5FD">' + esc(c.hero.eyebrow) + '</div>');
-        out.push('<div style="font-size:17px;font-weight:700;margin:4px 0">' + esc(c.hero.title) + '</div>');
-        if (c.hero.subtitle) out.push('<div style="font-size:11.5px;color:#C8C0DF;line-height:1.45">' + esc(c.hero.subtitle) + '</div>');
-        if (c.hero.ctaLabel) out.push('<span style="margin-top:10px;background:' + esc(c.hero.accentHex) + ';color:#120A24;font-size:11px;font-weight:700;padding:6px 14px;border-radius:999px;display:inline-block">' + esc(c.hero.ctaLabel) + '</span>');
-        out.push('</div>');
-      }
-
-      // Dynamic Sections
-      c.sections.forEach(function (sec, sIdx) {
-        var sSel = (selected.type === "section" && selected.index === sIdx) ? " selected-ring" : "";
-        var sr = sec.cornerRadiusDp >= 900 ? 999 : sec.cornerRadiusDp;
-        var gap = sec.spacingDp || 10;
-        out.push('<div class="selectable' + sSel + '" onclick="selectLayer(\'section\',' + sIdx + ')" style="border-radius:12px;padding:3px;cursor:pointer">');
-        out.push('<div class="p-section-title">' + esc(sec.title) + '</div>');
-
-        var st = (sec.style || "CARDS").toUpperCase();
-        if (st === "CARDS") {
-          out.push('<div class="p-cards-row" style="gap:' + gap + 'px">');
-          (sec.items || []).forEach(function (it, i) {
-            var a = animCss(sec.entranceAnim, sec.idleAnim, sec.animDurationMs, i * (sec.staggerMs || 50), playEntrance);
-            var w = Math.round((sec.cardWidthDp || 158) * 0.84);
-            var ht = Math.round((sec.cardHeightDp || 146) * 0.86);
-            out.push('<div style="min-width:' + w + 'px;max-width:' + w + 'px;min-height:' + ht + 'px;border-radius:' + sr + 'px;background:#140F24;border:' + sec.borderWidthDp + 'px solid ' + esc(it.accentHex) + '55;padding:10px;opacity:' + sec.surfaceAlpha + ';' + a + '">' +
-              '<div style="height:' + Math.round(ht * 0.5) + 'px;border-radius:' + Math.max(4, sr - 6) + 'px;background:linear-gradient(135deg,' + esc(it.accentHex) + '66,#22173D);padding:6px;display:flex;justify-content:space-between;align-items:flex-start">' +
-              (it.badge ? '<span style="font-size:9px;padding:2px 6px;border-radius:99px;background:rgba(13,8,24,0.75);color:#C4B5FD">' + esc(it.badge) + '</span>' : '<span></span>') +
-              '<span>' + (ICONS[it.icon] || "🎵") + '</span></div>' +
-              '<div style="font-size:12px;font-weight:600;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(it.title) + '</div>' +
-              '<div style="font-size:10.5px;color:#9F96B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(it.subtitle) + '</div>' +
-            '</div>');
-          });
-          out.push('</div>');
-        } else if (st === "GRID" || st === "SPOTLIGHT") {
-          out.push('<div class="' + (st === "GRID" ? "p-grid" : "") + '" style="display:grid;' + (st === "GRID" ? "grid-template-columns:1fr 1fr;" : "grid-template-columns:1fr;") + 'gap:' + gap + 'px">');
-          (sec.items || []).forEach(function (it, i) {
-            var a = animCss(sec.entranceAnim, sec.idleAnim, sec.animDurationMs, i * (sec.staggerMs || 50), playEntrance);
-            var ht = Math.round((sec.cardHeightDp || 130) * 0.8);
-            out.push('<div style="min-height:' + ht + 'px;border-radius:' + sr + 'px;background:#140F24;border:' + sec.borderWidthDp + 'px solid ' + esc(it.accentHex) + '55;padding:10px;opacity:' + sec.surfaceAlpha + ';' + a + '">' +
-              '<div style="height:44px;border-radius:' + Math.max(4, sr - 6) + 'px;background:linear-gradient(135deg,' + esc(it.accentHex) + '55,#22173D);padding:6px;display:flex;justify-content:space-between">' +
-              '<span style="font-size:9px;color:#C4B5FD">' + esc(it.badge) + '</span><span>' + (ICONS[it.icon] || "🎵") + '</span></div>' +
-              '<div style="font-size:12px;font-weight:600;margin-top:7px">' + esc(it.title) + '</div>' +
-              '<div style="font-size:10px;color:#9F96B8">' + esc(it.subtitle) + '</div>' +
-            '</div>');
-          });
-          out.push('</div>');
-        } else if (st === "CHIPS") {
-          out.push('<div class="p-chips-row" style="gap:' + gap + 'px">');
-          (sec.items || []).forEach(function (it, i) {
-            var a = animCss(sec.entranceAnim, sec.idleAnim, sec.animDurationMs, i * (sec.staggerMs || 50), playEntrance);
-            out.push('<span style="display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:' + sr + 'px;background:' + esc(it.accentHex) + '2A;border:' + sec.borderWidthDp + 'px solid ' + esc(it.accentHex) + '66;font-size:11.5px;font-weight:600;' + a + '">' + (ICONS[it.icon] || "🎵") + ' ' + esc(it.title) + '</span>');
-          });
-          out.push('</div>');
-        } else {
-          out.push('<div style="display:flex;flex-direction:column;gap:' + gap + 'px">');
-          (sec.items || []).forEach(function (it, i) {
-            var a = animCss(sec.entranceAnim, sec.idleAnim, sec.animDurationMs, i * (sec.staggerMs || 50), playEntrance);
-            out.push('<div style="display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:' + sr + 'px;background:#140F24;border:' + sec.borderWidthDp + 'px solid ' + esc(it.accentHex) + '4D;opacity:' + sec.surfaceAlpha + ';' + a + '">' +
-              '<div style="width:32px;height:32px;border-radius:' + Math.max(4, Math.round(sr * 0.55)) + 'px;background:' + esc(it.accentHex) + '33;display:flex;align-items:center;justify-content:center">' + (ICONS[it.icon] || "🎵") + '</div>' +
-              '<div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:600">' + esc(it.title) + '</div><div style="font-size:10.5px;color:#9F96B8">' + esc(it.subtitle) + '</div></div>' +
-              (it.badge ? '<span style="font-size:9.5px;padding:3px 8px;border-radius:99px;background:' + esc(it.accentHex) + '2E;color:#C4B5FD">' + esc(it.badge) + '</span>' : '') +
-            '</div>');
-          });
-          out.push('</div>');
-        }
-        out.push('</div>');
-      });
-      out.push('</div>');
-
-      // Mini Player
-      if (c.miniPlayer.visible) {
-        var mp = c.miniPlayer;
-        var mpSel = selected.type === "miniPlayer" ? " selected-ring" : "";
-        var mpR = mp.floating ? (mp.cornerRadiusDp >= 900 ? 999 : mp.cornerRadiusDp) : 0;
-        var mpArtR = mp.artCornerDp >= 900 ? 999 : mp.artCornerDp;
-        var mpMargin = mp.floating ? ('margin:4px ' + mp.horizontalMarginDp + 'px ' + mp.bottomMarginDp + 'px;') : 'margin:0;';
-        var mpAnim = animCss(mp.entranceAnim, mp.idleAnim, mp.animDurationMs, 60, playEntrance);
-        out.push('<div class="selectable' + mpSel + '" onclick="selectLayer(\'miniPlayer\',0)" style="cursor:pointer;overflow:hidden;border-radius:' + mpR + 'px;' + mpMargin + 'background:' + esc(mp.surfaceHex) + ';border:' + mp.borderWidthDp + 'px solid ' + esc(mp.borderHex) + '55;opacity:' + mp.surfaceAlpha + ';' + mpAnim + '">');
-        out.push('<div style="display:flex;align-items:center;gap:10px;padding:8px 12px">' +
-          '<div style="width:36px;height:36px;border-radius:' + mpArtR + 'px;background:linear-gradient(135deg,' + esc(mp.accentHex) + '66,#281D45);display:flex;align-items:center;justify-content:center">🎵</div>' +
-          '<div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(mp.idleTitle) + '</div><div style="font-size:10.5px;color:#9F96B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(mp.idleSubtitle) + '</div></div>' +
-          '<span onclick="event.stopPropagation();previewPlaying=!previewPlaying;renderPhone(false)" style="font-size:15px;padding:4px 6px">' + (previewPlaying ? "⏸" : "▶") + '</span>' +
-          '<span style="font-size:14px;opacity:0.55">⏭</span></div>');
-        if (mp.showProgress) {
-          out.push('<div style="height:' + mp.progressHeightDp + 'px;background:' + esc(mp.accentHex) + '26"><div style="height:100%;width:' + (previewPlaying ? '45%' : '14%') + ';background:' + esc(mp.accentHex) + '"></div></div>');
-        }
-        out.push('</div>');
-      }
-
-      // Navigation Bar
-      var nb = c.navBar;
-      var nbSel = selected.type === "navBar" ? " selected-ring" : "";
-      var nbR = nb.floating ? (nb.cornerRadiusDp >= 900 ? 999 : nb.cornerRadiusDp) : 0;
-      var nbMargin = nb.floating ? ('margin:0 ' + nb.horizontalMarginDp + 'px ' + nb.bottomMarginDp + 'px;') : '';
-      var nbIndR = nb.indicatorCornerDp >= 900 ? 999 : nb.indicatorCornerDp;
-      var nbAnim = animCss(nb.entranceAnim, nb.idleAnim, nb.animDurationMs, 90, playEntrance);
-      out.push('<div class="selectable' + nbSel + '" onclick="selectLayer(\'navBar\',0)" style="cursor:pointer;' + nbMargin + 'border-radius:' + nbR + 'px;height:' + Math.round(nb.heightDp * 0.88) + 'px;background:' + esc(nb.surfaceHex) + ';' + (nb.floating ? ('border:' + nb.borderWidthDp + 'px solid ' + esc(nb.borderHex) + '4A;') : ('border-top:' + nb.borderWidthDp + 'px solid ' + esc(nb.borderHex) + '28;')) + 'display:flex;align-items:center;justify-content:space-around;padding:0 10px;' + nbAnim + '">');
-      c.navTabs.filter(function (t) { return t.visible; }).forEach(function (t) {
-        var active = t.id === previewTabId;
-        out.push('<div onclick="event.stopPropagation();previewTabId=\'' + esc(t.id) + '\';selectLayer(\'navBar\',0)" style="display:flex;flex-direction:column;align-items:center;gap:2px;flex:1">' +
-          '<span style="padding:3px 12px;border-radius:' + nbIndR + 'px;background:' + (active ? esc(nb.accentHex) + '33' : 'transparent') + ';font-size:14px">' + (ICONS[t.icon] || "🏠") + '</span>' +
-          (nb.showLabels ? '<span style="font-size:10px;font-weight:' + (active ? '700' : '500') + ';color:' + (active ? esc(nb.accentHex) : '#8F85AD') + '">' + esc(t.label) + '</span>' : '') +
+        h.push('<div class="group"><div class="group-title"><span>Live Events &amp; Drops Banner</span></div>' +
+          '<div class="toggle-row"><span>Show Live Event Pill &amp; Kamal Tab Drop</span><input type="checkbox" class="switch" ' + (ev.enabled ? 'checked' : '') + ' onchange="config.event.enabled=this.checked;renderPhone()"></div>' +
+          '<div class="grid2"><div class="field"><div class="field-label">Top Badge Text</div><input type="text" value="' + esc(ev.badge) + '" oninput="config.event.badge=this.value;renderPhone()"></div>' +
+          '<div class="field"><div class="field-label">Event Pill Bg</div><input type="color" value="' + esc(ev.bannerHex) + '" oninput="config.event.bannerHex=this.value;renderPhone()"></div></div>' +
+          '<div class="grid2"><div class="field"><div class="field-label">Event Title</div><input type="text" value="' + esc(ev.title) + '" oninput="config.event.title=this.value;renderPhone()"></div>' +
+          '<div class="field"><div class="field-label">Tap Action</div><select onchange="config.event.ctaTarget=this.value"><option value="player" ' + (ev.ctaTarget==='player'?'selected':'') + '>Open Vinyl Player</option><option value="new_songs" ' + (ev.ctaTarget==='new_songs'?'selected':'') + '>Jump to New Songs</option><option value="event_modal" ' + (ev.ctaTarget==='event_modal'?'selected':'') + '>Show Event Popup</option></select></div></div>' +
+          '<div class="field"><div class="field-label">Event Details Message</div><textarea rows="2" oninput="config.event.details=this.value">' + esc(ev.details) + '</textarea></div>' +
         '</div>');
-      });
-      out.push('</div>');
+      } else {
+        var ed = config.editorial;
+        h.push('<div class="group"><div class="group-title"><span>Featured Artists</span><button class="btn btn-sm" onclick="addArtist()">+ Add Artist</button></div>');
+        ed.artists.forEach(function (a, i) {
+          h.push('<div class="row-card grid3"><input type="text" value="' + esc(a.name) + '" oninput="config.editorial.artists[' + i + '].name=this.value;renderPhone()" placeholder="Artist">' +
+            '<input type="text" value="' + esc(a.imageUrl || "") + '" oninput="config.editorial.artists[' + i + '].imageUrl=this.value;renderPhone()" placeholder="Image URL (optional)">' +
+            '<div style="display:flex;gap:6px"><input type="color" value="' + esc(a.accentHex || "#A78BFA") + '" oninput="config.editorial.artists[' + i + '].accentHex=this.value;renderPhone()"><button class="btn btn-sm btn-danger" onclick="config.editorial.artists.splice(' + i + ',1);renderControls();renderPhone()">X</button></div></div>');
+        });
+        h.push('</div>');
+
+        h.push('<div class="group"><div class="group-title"><span>Genre Filter Tabs &amp; Counts</span></div>');
+        ed.genres.forEach(function (g, i) {
+          h.push('<div class="row-card grid2"><input type="text" value="' + esc(g.label) + '" oninput="config.editorial.genres[' + i + '].label=this.value;renderPhone()">' +
+            '<input type="number" value="' + Number(g.count || 0) + '" oninput="config.editorial.genres[' + i + '].count=Number(this.value);renderPhone()"></div>');
+        });
+        h.push('</div>');
+
+        h.push('<div class="group"><div class="group-title"><span>Track List</span><button class="btn btn-sm" onclick="addTrack()">+ Add Track</button></div>');
+        ed.tracks.forEach(function (t, i) {
+          h.push('<div class="row-card grid3"><input type="text" value="' + esc(t.title) + '" oninput="config.editorial.tracks[' + i + '].title=this.value;renderPhone()" placeholder="Title">' +
+            '<input type="text" value="' + esc(t.artist) + '" oninput="config.editorial.tracks[' + i + '].artist=this.value;renderPhone()" placeholder="Artist">' +
+            '<div style="display:flex;gap:6px"><input type="text" value="' + esc(t.durationText) + '" oninput="config.editorial.tracks[' + i + '].durationText=this.value;renderPhone()" style="width:74px"><button class="btn btn-sm btn-danger" onclick="config.editorial.tracks.splice(' + i + ',1);renderControls();renderPhone()">X</button></div></div>');
+        });
+        h.push('</div>');
+      }
+
+      pane.innerHTML = h.join("");
+    }
+
+    function addArtist() { config.editorial.artists.push({ name: "New Artist", subtitle: "Artist", imageUrl: "", accentHex: "#A78BFA" }); renderControls(); renderPhone(); }
+    function addTrack() { config.editorial.tracks.push({ id: "t_" + Date.now(), title: "New Track", artist: "Kamal Artist", genre: "for_you", durationText: "03:15", accentHex: "#A78BFA" }); renderControls(); renderPhone(); }
+
+    function renderPhone() {
+      if (!config) return;
+      var ap = config.appearance, ev = config.event, ed = config.editorial;
+      var screen = document.getElementById("phoneScreen");
+      var out = [];
+
+      if (phoneScreenMode === "player") {
+        var tr = ed.tracks.find(function (x) { return x.title === "Go Ghost"; }) || ed.tracks[0] || { title: "Go Ghost", artist: "Jackson Wang", durationText: "02:20" };
+        screen.style.background = ap.playerBgHex;
+        screen.style.color = ap.playerInkHex;
+        var spinSec = (9 / (ap.vinylRpmSpeed || 1)).toFixed(2);
+        out.push('<div style="padding:14px 16px;display:flex;justify-content:space-between;align-items:center;font-weight:700"><span>←</span><span style="font-size:11px;opacity:.55">KAMAL</span><span>•••</span></div>');
+        out.push('<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;padding:0 18px 16px">' +
+          '<div style="position:relative;width:210px;height:210px;display:flex;align-items:center;justify-content:center">' +
+          '<div style="width:194px;height:194px;border-radius:999px;background:radial-gradient(#26222E,#09080B);display:flex;align-items:center;justify-content:center;animation:vinylSpin ' + spinSec + 's linear infinite">' +
+          '<div style="width:82px;height:82px;border-radius:999px;background:linear-gradient(135deg,' + ap.playerBgHex + ',#1D1433);border:2px solid ' + ap.kamalAccentHex + '66;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff">' +
+          '<div style="width:12px;height:12px;border-radius:99px;background:' + ap.playerBgHex + '"></div></div></div>' +
+          '<div style="position:absolute;right:6px;top:44px;width:10px;height:88px;background:linear-gradient(#F4F4F5,#71717A);border-radius:6px;transform:rotate(24deg);box-shadow:0 4px 10px rgba(0,0,0,.35)"></div></div>' +
+          '<div style="width:100%;display:flex;align-items:center;justify-content:space-between"><span style="font-size:18px">T</span><div style="text-align:center"><div style="font-size:12px;opacity:.78">' + esc(tr.artist) + '</div><div style="font-size:19px;font-weight:700">' + esc(tr.title) + '</div></div><span style="font-size:18px">↓</span></div>' +
+          '<div style="display:flex;gap:34px;font-size:28px;font-weight:800"><span>⏮</span><span>⏸</span><span>⏭</span></div>' +
+          '<div style="width:100%"><div style="height:3px;background:rgba(0,0,0,0.22);border-radius:9px;position:relative"><div style="width:45%;height:100%;background:currentColor"></div></div>' +
+          '<div style="display:flex;justify-content:space-between;font-size:10.5px;margin-top:6px"><span>1:45</span><span>' + esc(tr.durationText) + '</span></div></div>' +
+        '</div>');
+      } else {
+        var isNew = phoneScreenMode === "new";
+        screen.style.background = isNew ? ap.newSongsBgHex : ap.homeBgHex;
+        screen.style.color = isNew ? ap.newSongsInkHex : ap.homeInkHex;
+        out.push('<div style="padding:12px 16px 4px;display:flex;justify-content:space-between;align-items:center">' +
+          '<span style="font-size:11px;font-weight:800;letter-spacing:.8px;opacity:.75">KAMAL</span>' +
+          (ev.enabled ? '<span style="background:' + esc(ev.bannerHex) + ';color:#fff;font-size:9.5px;font-weight:700;padding:3px 9px;border-radius:99px;border:1px solid ' + esc(ap.kamalAccentHex) + '88">● ' + esc(ev.badge) + '</span>' : '') +
+        '</div>');
+
+        if (isNew) {
+          var hero = ed.newSongsDeck[0] || { title: "360", artist: "Charli xcx", coverLabel: "brat" };
+          out.push('<div style="padding:4px 16px;font-size:26px;font-weight:800">New songs <span style="opacity:.34">Artists</span></div>');
+          out.push('<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative">' +
+            '<div style="width:142px;height:142px;background:' + esc(ap.newSongsSpotlightHex) + ';border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:500;color:#110D16;box-shadow:18px -28px 0 -8px #18181B,-12px 32px 0 -10px #7F1D1D">' + esc(hero.coverLabel) + '</div>' +
+            '<div style="margin-top:42px;font-size:14px;font-weight:700">' + esc(hero.artist + " - " + hero.title) + '</div>' +
+          '</div>');
+        } else {
+          out.push('<div style="padding:2px 16px 8px;font-size:26px;font-weight:800">Artists <span style="opacity:.34">Playlists</span></div>');
+          out.push('<div style="display:flex;gap:10px;padding:0 16px;overflow:hidden">');
+          ed.artists.slice(0, 3).forEach(function (a) {
+            out.push('<div style="min-width:118px;height:118px;border-radius:4px;background:linear-gradient(135deg,' + esc(a.accentHex || "#A78BFA") + ',#140E24);padding:8px;display:flex;align-items:flex-end;color:#fff;font-size:11.5px;font-weight:700">' + esc(a.name) + '</div>');
+          });
+          out.push('</div>');
+          out.push('<div style="display:flex;gap:14px;padding:14px 16px 8px;font-size:12.5px">');
+          ed.genres.forEach(function (g, i) {
+            out.push('<span style="font-weight:' + (i===0?'800':'500') + ';opacity:' + (i===0?'1':'.45') + '">' + esc(g.label) + '<sup style="font-size:8.5px">' + g.count + '</sup></span>');
+          });
+          out.push('</div><div style="flex:1;overflow:hidden;padding:0 16px">');
+          ed.tracks.slice(0, 5).forEach(function (t) {
+            out.push('<div style="display:flex;align-items:center;gap:10px;padding:5px 0">' +
+              '<div style="width:32px;height:32px;border-radius:5px;background:' + esc(t.accentHex || "#A78BFA") + '"></div>' +
+              '<div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(t.title) + '</div><div style="font-size:10px;opacity:.65">' + esc(t.artist) + '</div></div>' +
+              '<span style="font-size:10.5px;opacity:.75">' + esc(t.durationText) + '</span></div>');
+          });
+          out.push('</div>');
+        }
+
+        // Image 2 Mini Player + Nav Bar
+        out.push('<div style="background:linear-gradient(transparent,' + esc(ap.navBarBgHex) + ' 45%);padding:4px 8px 8px">' +
+          '<div style="background:' + esc(ap.miniPlayerBgHex) + ';border-radius:10px;padding:7px 10px;color:#fff;margin-bottom:6px">' +
+          '<div style="display:flex;align-items:center;gap:8px"><div style="width:28px;height:28px;border-radius:5px;background:#4A425C"></div>' +
+          '<div style="flex:1;min-width:0"><div style="font-size:11px;font-weight:700">Go Ghost</div><div style="font-size:9.5px;opacity:.75">Jackson Wang</div></div>' +
+          '<span style="font-size:12px">⊕</span><span style="font-size:13px">⏸</span></div>' +
+          '<div style="height:2px;background:rgba(255,255,255,.2);margin-top:6px"><div style="width:45%;height:100%;background:' + esc(ap.kamalAccentHex) + '"></div></div></div>' +
+          '<div style="display:flex;justify-content:space-around;font-size:9.5px;color:#C4C0CE"><span>Home</span><span>Search</span><span>Library</span><span style="color:' + esc(ap.kamalAccentHex) + '">Kamal</span><span>Create</span></div>' +
+        '</div>');
+      }
 
       screen.innerHTML = out.join("");
     }
 
-    /* ==================== RIGHT INSPECTOR ==================== */
-    function sliderHtml(label, val, min, max, step, unit, onInputCode) {
-      return '<div class="field"><div class="field-label"><span>' + label + '</span><span class="field-val">' + val + (unit || '') + '</span></div>' +
-        '<input type="range" min="' + min + '" max="' + max + '" step="' + (step || 1) + '" value="' + val + '" oninput="' + onInputCode + '"></div>';
-    }
-
-    function curvePresetsHtml(curVal, path) {
-      var presets = [{ l: "Sharp", v: 6 }, { l: "Soft", v: 16 }, { l: "Squircle", v: 26 }, { l: "Pill", v: 999 }];
-      return '<div class="field"><div class="field-label"><span>Shape Curve Preset</span><span class="field-val">' + (curVal >= 900 ? 'Pill' : curVal + 'dp') + '</span></div>' +
-        '<div class="chip-row">' + presets.map(function (p) {
-          var act = (p.v >= 900 && curVal >= 900) || curVal === p.v;
-          return '<button class="chip ' + (act ? 'active' : '') + '" onclick="' + path + '=' + p.v + ';renderAll()">' + p.l + '</button>';
-        }).join("") + '</div></div>';
-    }
-
-    function swatchesHtml(label, curHex, path) {
-      return '<div class="field"><div class="field-label"><span>' + label + '</span><span class="field-val">' + esc(curHex) + '</span></div>' +
-        '<div class="swatch-row"><input type="color" value="' + esc(curHex) + '" oninput="' + path + '=this.value;renderPhone(false);renderLayers()">' +
-        SWATCHES.map(function (sw) {
-          return '<span class="swatch" style="background:' + sw + '" onclick="' + path + '=\'' + sw + '\';renderAll()"></span>';
-        }).join("") + '</div></div>';
-    }
-
-    function motionEditorHtml(objPath, obj) {
-      return '<div class="group"><div class="group-title"><span>Animations &amp; Motion</span><button class="btn btn-sm" onclick="replayAnimations()">▶ Test</button></div>' +
-        '<div class="field"><div class="field-label"><span>Entrance Animation</span></div><div class="chip-row">' +
-        ENTRANCE_ANIMS.map(function (a) {
-          return '<button class="chip ' + (obj.entranceAnim === a.id ? 'active' : '') + '" onclick="' + objPath + '.entranceAnim=\'' + a.id + '\';renderInspector();replayAnimations()">' + a.label + '</button>';
-        }).join("") + '</div></div>' +
-        '<div class="field"><div class="field-label"><span>Continuous Motion</span></div><div class="chip-row">' +
-        IDLE_ANIMS.map(function (a) {
-          return '<button class="chip ' + (obj.idleAnim === a.id ? 'active' : '') + '" onclick="' + objPath + '.idleAnim=\'' + a.id + '\';renderInspector();replayAnimations()">' + a.label + '</button>';
-        }).join("") + '</div></div>' +
-        sliderHtml("Duration", obj.animDurationMs, 150, 1400, 20, "ms", objPath + ".animDurationMs=Number(this.value);renderInspector();replayAnimations()") +
-      '</div>';
-    }
-
-    function renderInspector() {
-      if (!config) return;
-      var body = document.getElementById("inspectorBody");
-      var title = document.getElementById("inspectorTitle");
-      var sub = document.getElementById("inspectorSubtitle");
-      var h = [];
-
-      if (selected.type === "theme") {
-        title.textContent = "Backdrop & Theme"; sub.textContent = "Global";
-        h.push('<div class="group"><div class="group-title">Colors</div>' +
-          swatchesHtml("Top Gradient", config.theme.bgTopHex, "config.theme.bgTopHex") +
-          swatchesHtml("Bottom Gradient", config.theme.bgBottomHex, "config.theme.bgBottomHex") +
-          swatchesHtml("Primary Accent", config.theme.accentHex, "config.theme.accentHex") +
-        '</div>');
-      } else if (selected.type === "header") {
-        title.textContent = "Header"; sub.textContent = "Top Bar";
-        h.push('<div class="group"><div class="group-title">Content &amp; Logo</div>' +
-          '<div class="toggle-row"><span>Show Kamal Wordmark</span><input type="checkbox" class="switch" ' + (config.header.showLogo ? 'checked' : '') + ' onchange="config.header.showLogo=this.checked;renderAll()"></div>' +
-          '<div class="toggle-row"><span>Show Live Dot</span><input type="checkbox" class="switch" ' + (config.header.showSyncDot ? 'checked' : '') + ' onchange="config.header.showSyncDot=this.checked;renderAll()"></div>' +
-          sliderHtml("Logo Size", config.header.logoHeightDp, 18, 44, 1, "dp", "config.header.logoHeightDp=Number(this.value);renderPhone(false);renderInspector()") +
-          sliderHtml("Badge Curve", config.header.badgeCornerDp >= 900 ? 40 : config.header.badgeCornerDp, 0, 40, 1, "dp", "config.header.badgeCornerDp=Number(this.value);renderPhone(false);renderInspector()") +
-          '<div class="field"><div class="field-label">Greeting ({name})</div><input type="text" value="' + esc(config.header.greetingTemplate) + '" oninput="config.header.greetingTemplate=this.value;renderPhone(false)"></div>' +
-          '<div class="field"><div class="field-label">Subtitle</div><input type="text" value="' + esc(config.header.subtitle) + '" oninput="config.header.subtitle=this.value;renderPhone(false)"></div>' +
-          '<div class="field"><div class="field-label">Header Badge</div><input type="text" value="' + esc(config.header.badgeText) + '" oninput="config.header.badgeText=this.value;renderPhone(false)"></div>' +
-        '</div>');
-      } else if (selected.type === "hero") {
-        title.textContent = "Hero Banner"; sub.textContent = "Featured Card";
-        var hr = config.hero;
-        h.push('<div class="group"><div class="group-title">Content</div>' +
-          '<div class="toggle-row"><span>Visible</span><input type="checkbox" class="switch" ' + (hr.visible ? 'checked' : '') + ' onchange="config.hero.visible=this.checked;renderAll()"></div>' +
-          '<div class="field"><div class="field-label">Eyebrow</div><input type="text" value="' + esc(hr.eyebrow) + '" oninput="config.hero.eyebrow=this.value;renderPhone(false)"></div>' +
-          '<div class="field"><div class="field-label">Title</div><input type="text" value="' + esc(hr.title) + '" oninput="config.hero.title=this.value;renderPhone(false)"></div>' +
-          '<div class="field"><div class="field-label">Subtitle</div><input type="text" value="' + esc(hr.subtitle) + '" oninput="config.hero.subtitle=this.value;renderPhone(false)"></div>' +
-          '<div class="grid2"><div class="field"><div class="field-label">Button Label</div><input type="text" value="' + esc(hr.ctaLabel) + '" oninput="config.hero.ctaLabel=this.value;renderPhone(false)"></div>' +
-          '<div class="field"><div class="field-label">Align</div><select onchange="config.hero.alignment=this.value;renderPhone(false)"><option value="start" ' + (hr.alignment === 'start' ? 'selected' : '') + '>Left</option><option value="center" ' + (hr.alignment === 'center' ? 'selected' : '') + '>Center</option></select></div></div>' +
-        '</div>');
-        h.push('<div class="group"><div class="group-title">Shape &amp; Curve</div>' +
-          curvePresetsHtml(hr.cornerRadiusDp, "config.hero.cornerRadiusDp") +
-          sliderHtml("Corner Radius", Math.min(40, hr.cornerRadiusDp), 0, 40, 1, "dp", "config.hero.cornerRadiusDp=Number(this.value);renderPhone(false);renderInspector()") +
-          sliderHtml("Height", hr.minHeightDp, 90, 260, 4, "dp", "config.hero.minHeightDp=Number(this.value);renderPhone(false);renderInspector()") +
-          sliderHtml("Padding", hr.paddingDp, 10, 32, 1, "dp", "config.hero.paddingDp=Number(this.value);renderPhone(false);renderInspector()") +
-          sliderHtml("Border Thickness", hr.borderWidthDp, 0, 4, 0.5, "dp", "config.hero.borderWidthDp=Number(this.value);renderPhone(false);renderInspector()") +
-        '</div>');
-        h.push('<div class="group"><div class="group-title">Colors</div>' +
-          swatchesHtml("Accent Glow", hr.accentHex, "config.hero.accentHex") +
-          swatchesHtml("Gradient End", hr.gradientEndHex, "config.hero.gradientEndHex") +
-          swatchesHtml("Border Color", hr.borderHex, "config.hero.borderHex") +
-        '</div>');
-        h.push(motionEditorHtml("config.hero", hr));
-      } else if (selected.type === "section") {
-        var idx = selected.index;
-        var sec = config.sections[idx];
-        if (!sec) { selected = { type: "hero", index: 0 }; return renderInspector(); }
-        var sp = "config.sections[" + idx + "]";
-        title.textContent = sec.title; sub.textContent = sec.style;
-        h.push('<div class="group"><div class="group-title">Layout &amp; Title</div>' +
-          '<div class="field"><div class="field-label">Section Title</div><input type="text" value="' + esc(sec.title) + '" oninput="' + sp + '.title=this.value;renderPhone(false);renderLayers()"></div>' +
-          '<div class="field"><div class="field-label">Layout Style</div><div class="chip-row">' +
-          ["CARDS", "SPOTLIGHT", "GRID", "LIST", "CHIPS"].map(function (st) {
-            return '<button class="chip ' + (sec.style === st ? 'active' : '') + '" onclick="' + sp + '.style=\'' + st + '\';renderAll()">' + st + '</button>';
-          }).join("") + '</div></div></div>');
-        h.push('<div class="group"><div class="group-title">Reshape &amp; Curve</div>' +
-          curvePresetsHtml(sec.cornerRadiusDp, sp + ".cornerRadiusDp") +
-          sliderHtml("Corner Radius", Math.min(40, sec.cornerRadiusDp), 0, 40, 1, "dp", sp + ".cornerRadiusDp=Number(this.value);renderPhone(false);renderInspector()") +
-          sliderHtml("Card Width", sec.cardWidthDp, 110, 280, 4, "dp", sp + ".cardWidthDp=Number(this.value);renderPhone(false);renderInspector()") +
-          sliderHtml("Card Height", sec.cardHeightDp, 56, 220, 4, "dp", sp + ".cardHeightDp=Number(this.value);renderPhone(false);renderInspector()") +
-          sliderHtml("Item Spacing", sec.spacingDp, 4, 28, 1, "dp", sp + ".spacingDp=Number(this.value);renderPhone(false);renderInspector()") +
-          sliderHtml("Border Thickness", sec.borderWidthDp, 0, 4, 0.5, "dp", sp + ".borderWidthDp=Number(this.value);renderPhone(false);renderInspector()") +
-        '</div>');
-        h.push(motionEditorHtml(sp, sec));
-        h.push('<div class="group"><div class="group-title"><span>Cards / Items (' + sec.items.length + ')</span><button class="btn btn-sm" onclick="addCard(' + idx + ')">+ Add Item</button></div>');
-        sec.items.forEach(function (it, iIdx) {
-          var ip = sp + ".items[" + iIdx + "]";
-          h.push('<div class="item-editor-card">' +
-            '<div class="grid2"><div class="field"><div class="field-label">Title</div><input type="text" value="' + esc(it.title) + '" oninput="' + ip + '.title=this.value;renderPhone(false)"></div>' +
-            '<div class="field"><div class="field-label">Badge</div><input type="text" value="' + esc(it.badge) + '" oninput="' + ip + '.badge=this.value;renderPhone(false)"></div></div>' +
-            '<div class="grid2"><div class="field"><div class="field-label">Subtitle</div><input type="text" value="' + esc(it.subtitle) + '" oninput="' + ip + '.subtitle=this.value;renderPhone(false)"></div>' +
-            '<div class="field"><div class="field-label">Icon</div><select onchange="' + ip + '.icon=this.value;renderPhone(false)">' +
-            Object.keys(ICONS).map(function (k) { return '<option value="' + k + '" ' + (it.icon === k ? 'selected' : '') + '>' + ICONS[k] + ' ' + k + '</option>'; }).join("") +
-            '</select></div></div>' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">' +
-            '<input type="color" value="' + esc(it.accentHex || "#A78BFA") + '" oninput="' + ip + '.accentHex=this.value;renderPhone(false)">' +
-            '<button class="btn btn-sm btn-danger" onclick="delCard(' + idx + ',' + iIdx + ')">Remove</button></div></div>');
-        });
-        h.push('</div>');
-      } else if (selected.type === "miniPlayer") {
-        var mp = config.miniPlayer;
-        title.textContent = "Mini Player"; sub.textContent = mp.floating ? "Floating Pill" : "Docked";
-        h.push('<div class="group"><div class="group-title">Behavior &amp; Content</div>' +
-          '<div class="toggle-row"><span>Visible</span><input type="checkbox" class="switch" ' + (mp.visible ? 'checked' : '') + ' onchange="config.miniPlayer.visible=this.checked;renderAll()"></div>' +
-          '<div class="toggle-row"><span>Floating Capsule Mode</span><input type="checkbox" class="switch" ' + (mp.floating ? 'checked' : '') + ' onchange="config.miniPlayer.floating=this.checked;renderAll()"></div>' +
-          '<div class="toggle-row"><span>Show Progress Line</span><input type="checkbox" class="switch" ' + (mp.showProgress ? 'checked' : '') + ' onchange="config.miniPlayer.showProgress=this.checked;renderAll()"></div>' +
-          '<div class="field" style="margin-top:8px"><div class="field-label">Idle Title</div><input type="text" value="' + esc(mp.idleTitle) + '" oninput="config.miniPlayer.idleTitle=this.value;renderPhone(false)"></div>' +
-          '<div class="field"><div class="field-label">Idle Subtitle</div><input type="text" value="' + esc(mp.idleSubtitle) + '" oninput="config.miniPlayer.idleSubtitle=this.value;renderPhone(false)"></div>' +
-        '</div>');
-        h.push('<div class="group"><div class="group-title">Shape &amp; Curve</div>' +
-          curvePresetsHtml(mp.cornerRadiusDp, "config.miniPlayer.cornerRadiusDp") +
-          sliderHtml("Corner Curve", Math.min(40, mp.cornerRadiusDp), 0, 40, 1, "dp", "config.miniPlayer.cornerRadiusDp=Number(this.value);renderPhone(false);renderInspector()") +
-          sliderHtml("Artwork Curve", Math.min(24, mp.artCornerDp), 0, 24, 1, "dp", "config.miniPlayer.artCornerDp=Number(this.value);renderPhone(false);renderInspector()") +
-          sliderHtml("Side Margin (Floating)", mp.horizontalMarginDp, 0, 28, 1, "dp", "config.miniPlayer.horizontalMarginDp=Number(this.value);renderPhone(false);renderInspector()") +
-          sliderHtml("Border Thickness", mp.borderWidthDp, 0, 4, 0.5, "dp", "config.miniPlayer.borderWidthDp=Number(this.value);renderPhone(false);renderInspector()") +
-        '</div>');
-        h.push('<div class="group"><div class="group-title">Colors</div>' +
-          swatchesHtml("Accent", mp.accentHex, "config.miniPlayer.accentHex") +
-          swatchesHtml("Background", mp.surfaceHex, "config.miniPlayer.surfaceHex") +
-        '</div>');
-        h.push(motionEditorHtml("config.miniPlayer", mp));
-      } else if (selected.type === "navBar") {
-        var nb = config.navBar;
-        title.textContent = "Navigation Bar"; sub.textContent = nb.floating ? "Floating Island" : "Docked Bar";
-        h.push('<div class="group"><div class="group-title">Style &amp; Curve</div>' +
-          '<div class="toggle-row"><span>Floating Island Mode</span><input type="checkbox" class="switch" ' + (nb.floating ? 'checked' : '') + ' onchange="config.navBar.floating=this.checked;renderAll()"></div>' +
-          '<div class="toggle-row"><span>Show Tab Labels</span><input type="checkbox" class="switch" ' + (nb.showLabels ? 'checked' : '') + ' onchange="config.navBar.showLabels=this.checked;renderAll()"></div>' +
-          curvePresetsHtml(nb.cornerRadiusDp, "config.navBar.cornerRadiusDp") +
-          sliderHtml("Nav Curve", Math.min(40, nb.cornerRadiusDp), 0, 40, 1, "dp", "config.navBar.cornerRadiusDp=Number(this.value);renderPhone(false);renderInspector()") +
-          sliderHtml("Active Pill Curve", Math.min(30, nb.indicatorCornerDp), 0, 30, 1, "dp", "config.navBar.indicatorCornerDp=Number(this.value);renderPhone(false);renderInspector()") +
-          sliderHtml("Bar Height", nb.heightDp, 50, 84, 2, "dp", "config.navBar.heightDp=Number(this.value);renderPhone(false);renderInspector()") +
-          sliderHtml("Floating Margin", nb.horizontalMarginDp, 0, 32, 1, "dp", "config.navBar.horizontalMarginDp=Number(this.value);renderPhone(false);renderInspector()") +
-        '</div>');
-        h.push('<div class="group"><div class="group-title">Colors</div>' +
-          swatchesHtml("Active Color", nb.accentHex, "config.navBar.accentHex") +
-          swatchesHtml("Bar Surface", nb.surfaceHex, "config.navBar.surfaceHex") +
-        '</div>');
-        h.push(motionEditorHtml("config.navBar", nb));
-        h.push('<div class="group"><div class="group-title"><span>Navigation Tabs</span><button class="btn btn-sm" onclick="addNavTab()">+ Add Tab</button></div>');
-        config.navTabs.forEach(function (t, i) {
-          var tp = "config.navTabs[" + i + "]";
-          h.push('<div class="item-editor-card">' +
-            '<div class="grid2"><div class="field"><div class="field-label">Label</div><input type="text" value="' + esc(t.label) + '" oninput="' + tp + '.label=this.value;renderPhone(false)"></div>' +
-            '<div class="field"><div class="field-label">Icon</div><select onchange="' + tp + '.icon=this.value;renderPhone(false)">' +
-            Object.keys(ICONS).map(function (k) { return '<option value="' + k + '" ' + (t.icon === k ? 'selected' : '') + '>' + ICONS[k] + ' ' + k + '</option>'; }).join("") +
-            '</select></div></div>' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">' +
-            '<label style="font-size:12px;display:flex;align-items:center;gap:6px"><input type="checkbox" ' + (t.visible ? 'checked' : '') + ' onchange="' + tp + '.visible=this.checked;renderPhone(false)"> Visible</label>' +
-            '<button class="btn btn-sm btn-danger" onclick="delNavTab(' + i + ')">Remove</button></div></div>');
-        });
-        h.push('</div>');
-      }
-
-      body.innerHTML = h.join("");
-    }
-
-    function addCard(secIdx) {
-      config.sections[secIdx].items.push({
-        id: "it_" + Date.now(),
-        title: "New Track",
-        subtitle: "Custom Mix",
-        badge: "New",
-        accentHex: "#A78BFA",
-        icon: "music"
-      });
-      renderAll();
-    }
-    function delCard(secIdx, itemIdx) {
-      config.sections[secIdx].items.splice(itemIdx, 1);
-      renderAll();
-    }
-    function addNavTab() {
-      config.navTabs.push({ id: "explore_" + Date.now(), label: "Explore", icon: "explore", visible: true });
-      renderAll();
-    }
-    function delNavTab(i) {
-      if (config.navTabs.length <= 1) return;
-      config.navTabs.splice(i, 1);
-      renderAll();
-    }
-
-    /* ==================== WEB USERS & AUTH ==================== */
     async function loadUsers() {
       var body = document.getElementById("usersBody");
-      body.innerHTML = '<tr><td colspan="4" style="color:var(--muted)">Loading registered users...</td></tr>';
+      body.innerHTML = '<tr><td colspan="4" style="color:var(--muted)">Loading...</td></tr>';
       try {
         var res = await apiPost({ action: "studio_users", studioKey: localStorage.getItem("kamal_studio_key") || "" });
-        if (!res.ok) {
-          body.innerHTML = '<tr><td colspan="4" style="color:var(--danger)">' + esc(res.error || "Unable to load users") + '</td></tr>';
-          return;
-        }
-        var rows = (res.users || []).map(function (u) {
-          return '<tr><td>' + esc(u.displayName) + '</td><td>' + esc(u.email) + '</td><td>' +
-            new Date(u.createdAtMs).toLocaleString() + '</td><td>' + new Date(u.lastLoginAtMs).toLocaleString() + '</td></tr>';
-        }).join("");
-        body.innerHTML = rows || '<tr><td colspan="4" style="color:var(--muted)">No web users registered yet.</td></tr>';
-      } catch (err) {
-        body.innerHTML = '<tr><td colspan="4" style="color:var(--danger)">' + esc(err.message || err) + '</td></tr>';
-      }
+        if (!res.ok) { body.innerHTML = '<tr><td colspan="4" style="color:var(--danger)">' + esc(res.error) + '</td></tr>'; return; }
+        body.innerHTML = (res.users || []).map(function (u) {
+          return '<tr><td>' + esc(u.displayName) + '</td><td>' + esc(u.email) + '</td><td>' + new Date(u.createdAtMs).toLocaleString() + '</td><td>' + new Date(u.lastLoginAtMs).toLocaleString() + '</td></tr>';
+        }).join("") || '<tr><td colspan="4" style="color:var(--muted)">No web users registered yet.</td></tr>';
+      } catch (e) { body.innerHTML = '<tr><td colspan="4" style="color:var(--danger)">' + esc(e.message || e) + '</td></tr>'; }
     }
-
-    function toggleAuthName() {
-      document.getElementById("authNameWrap").style.display =
-        document.getElementById("authMode").value === "signup" ? "block" : "none";
-    }
-
+    function toggleAuthName() { document.getElementById("authNameWrap").style.display = document.getElementById("authMode").value === "signup" ? "block" : "none"; }
     async function testWebAuth() {
-      var out = document.getElementById("authResult");
-      out.style.color = "var(--lav-soft)";
-      out.textContent = "Connecting...";
+      var out = document.getElementById("authResult"); out.style.color = "var(--lav-soft)"; out.textContent = "Connecting...";
       try {
-        var res = await apiPost({
-          action: document.getElementById("authMode").value,
-          name: document.getElementById("authName").value,
-          email: document.getElementById("authEmail").value,
-          password: document.getElementById("authPass").value
-        });
-        if (!res.ok) {
-          out.style.color = "var(--danger)";
-          out.textContent = res.error || "Failed";
-          return;
-        }
-        out.style.color = "var(--ok)";
-        out.textContent = "Signed in: " + res.user.displayName + " (" + res.user.email + ")";
+        var res = await apiPost({ action: document.getElementById("authMode").value, name: document.getElementById("authName").value, email: document.getElementById("authEmail").value, password: document.getElementById("authPass").value });
+        if (!res.ok) { out.style.color = "var(--danger)"; out.textContent = res.error || "Failed"; return; }
+        out.style.color = "var(--ok)"; out.textContent = "Signed in: " + res.user.displayName + " (" + res.user.email + ")";
         loadUsers();
-      } catch (err) {
-        out.style.color = "var(--danger)";
-        out.textContent = err.message || String(err);
-      }
+      } catch (e) { out.style.color = "var(--danger)"; out.textContent = e.message || e; }
     }
 
     loadHome();
