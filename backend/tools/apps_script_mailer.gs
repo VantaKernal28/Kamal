@@ -32,10 +32,12 @@ function doGet(e) {
       ok: true,
       version: cfg.version,
       updatedAtMs: cfg.updatedAtMs,
+      theme: cfg.theme,
       header: cfg.header,
       hero: cfg.hero,
       sections: cfg.sections,
       miniPlayer: cfg.miniPlayer,
+      navBar: cfg.navBar,
       navTabs: cfg.navTabs
     });
   }
@@ -75,6 +77,7 @@ function doPost(e) {
     if (action === "reset_confirm") return jsonResponse_(apiResetConfirm_(payload));
     if (action === "home_get") return jsonResponse_({ ok: true, config: getHomeConfig_() });
     if (action === "home_save") return jsonResponse_(apiSaveHome_(payload.config || payload, payload.studioKey || ""));
+    if (action === "studio_users") return jsonResponse_(apiListUsers_(payload.studioKey || ""));
 
     // Legacy email webhook fallback
     var to = String(payload.to || "").trim();
@@ -321,53 +324,142 @@ function apiSaveHome_(rawConfig, studioKey) {
   }
 }
 
+function apiListUsers_(studioKey) {
+  var props = PropertiesService.getScriptProperties();
+  var savedPass = props.getProperty(KEY_STUDIO_PASS) || "";
+  if (savedPass && String(studioKey || "") !== savedPass) {
+    return { ok: false, error: "Studio passcode required to view users." };
+  }
+  return { ok: true, users: listPublicUsers_(props), hasPasscode: Boolean(savedPass) };
+}
+
 /* ==================== Config & User Storage Helpers ==================== */
+
+function clampNum_(val, min, max, fallback) {
+  var n = Number(val);
+  if (isNaN(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function str_(val, fallback) {
+  return (val !== undefined && val !== null) ? String(val) : fallback;
+}
 
 function defaultHomeConfig_() {
   return {
     version: 1,
     updatedAtMs: Date.now(),
+    theme: {
+      bgTopHex: "#160F29",
+      bgBottomHex: "#05030A",
+      accentHex: "#A78BFA",
+      surfaceHex: "#171128"
+    },
     header: {
+      showLogo: true,
+      logoHeightDp: 28,
       badgeText: "Kamal Live",
+      badgeCornerDp: 999,
       greetingTemplate: "Welcome, {name}",
-      subtitle: "Live web layout · updates on restart"
+      subtitle: "Live web layout · updates on restart",
+      showSyncDot: true
     },
     hero: {
       visible: true,
       eyebrow: "KAMAL LIVE",
       title: "Crafted for Deep Listening",
-      subtitle: "Edit cards, navigation tabs, and the player anytime from your laptop Web Studio.",
+      subtitle: "Reshape cards, adjust curves, and tune live animations right from your laptop.",
       ctaLabel: "Open Search",
       ctaTab: "search",
-      accentHex: "#A78BFA"
+      accentHex: "#A78BFA",
+      gradientEndHex: "#100B1E",
+      borderHex: "#A78BFA",
+      cornerRadiusDp: 22,
+      borderWidthDp: 1,
+      surfaceAlpha: 0.96,
+      paddingDp: 20,
+      minHeightDp: 140,
+      alignment: "start",
+      entranceAnim: "fade_up",
+      idleAnim: "pulse_glow",
+      animDurationMs: 520
     },
     sections: [
       {
         id: "quick_picks",
         title: "Quick Picks",
         style: "CARDS",
+        cardWidthDp: 158,
+        cardHeightDp: 146,
+        cornerRadiusDp: 20,
+        spacingDp: 12,
+        borderWidthDp: 1,
+        surfaceAlpha: 0.94,
+        entranceAnim: "fade_up",
+        idleAnim: "none",
+        animDurationMs: 460,
+        staggerMs: 65,
         items: [
-          { id: "qp_1", title: "Midnight Lavender", subtitle: "Lo-Fi · Chill Beats", badge: "Mix", accentHex: "#8B5CF6" },
-          { id: "qp_2", title: "Velvet Echoes", subtitle: "Ambient · Electronic", badge: "Live", accentHex: "#A78BFA" },
-          { id: "qp_3", title: "Obsidian Drift", subtitle: "Late Night Vibes", badge: "Focus", accentHex: "#6D28D9" }
+          { id: "qp_1", title: "Midnight Lavender", subtitle: "Lo-Fi · Chill Beats", badge: "Mix", accentHex: "#8B5CF6", icon: "music" },
+          { id: "qp_2", title: "Velvet Echoes", subtitle: "Ambient · Electronic", badge: "Live", accentHex: "#A78BFA", icon: "radio" },
+          { id: "qp_3", title: "Obsidian Drift", subtitle: "Late Night Vibes", badge: "Focus", accentHex: "#6D28D9", icon: "explore" }
         ]
       },
       {
         id: "spotlight",
         title: "Studio Highlights",
         style: "LIST",
+        cardWidthDp: 180,
+        cardHeightDp: 72,
+        cornerRadiusDp: 18,
+        spacingDp: 10,
+        borderWidthDp: 1,
+        surfaceAlpha: 0.94,
+        entranceAnim: "spring_slide",
+        idleAnim: "none",
+        animDurationMs: 480,
+        staggerMs: 70,
         items: [
-          { id: "sp_1", title: "Synced Web Profile", subtitle: "Your Kamal account stays active across sessions", badge: "Account", accentHex: "#C4B5FD" },
-          { id: "sp_2", title: "Instant Laptop Edits", subtitle: "Publish UI updates in seconds for every restart", badge: "Studio", accentHex: "#A78BFA" }
+          { id: "sp_1", title: "Synced Web Profile", subtitle: "Your Kamal account stays active across restarts", badge: "Web", accentHex: "#C4B5FD", icon: "person" },
+          { id: "sp_2", title: "Live Laptop Control", subtitle: "Every tweak publishes cleanly for app restart", badge: "Studio", accentHex: "#A78BFA", icon: "settings" }
         ]
       }
     ],
     miniPlayer: {
       visible: true,
+      floating: true,
+      cornerRadiusDp: 24,
+      artCornerDp: 14,
+      horizontalMarginDp: 14,
+      bottomMarginDp: 8,
+      borderWidthDp: 1,
+      surfaceHex: "#171128",
+      borderHex: "#A78BFA",
+      surfaceAlpha: 0.94,
       idleTitle: "Not playing",
       idleSubtitle: "Pick a track to begin listening",
       showProgress: true,
-      accentHex: "#A78BFA"
+      progressHeightDp: 3,
+      accentHex: "#A78BFA",
+      entranceAnim: "fade_up",
+      idleAnim: "breathe",
+      animDurationMs: 480
+    },
+    navBar: {
+      floating: false,
+      cornerRadiusDp: 0,
+      horizontalMarginDp: 0,
+      bottomMarginDp: 0,
+      heightDp: 66,
+      surfaceHex: "#0D0818",
+      borderHex: "#A78BFA",
+      borderWidthDp: 1,
+      indicatorCornerDp: 14,
+      accentHex: "#A78BFA",
+      showLabels: true,
+      entranceAnim: "fade",
+      idleAnim: "none",
+      animDurationMs: 420
     },
     navTabs: [
       { id: "home", label: "Home", icon: "home", visible: true },
@@ -392,33 +484,46 @@ function getHomeConfig_() {
 function sanitizeHomeConfig_(input, versionNum) {
   var def = defaultHomeConfig_();
   var cfg = input || {};
+  var theme = cfg.theme || {};
   var header = cfg.header || {};
   var hero = cfg.hero || {};
   var mp = cfg.miniPlayer || {};
+  var nb = cfg.navBar || {};
 
   var sections = Array.isArray(cfg.sections) ? cfg.sections.map(function (sec, idx) {
     var items = Array.isArray(sec.items) ? sec.items.map(function (it, iIdx) {
       return {
-        id: String(it.id || ("item_" + idx + "_" + iIdx)),
-        title: String(it.title || "Untitled"),
-        subtitle: String(it.subtitle || ""),
-        badge: String(it.badge || ""),
-        accentHex: String(it.accentHex || "#A78BFA")
+        id: str_(it.id, "item_" + idx + "_" + iIdx),
+        title: str_(it.title, "Untitled"),
+        subtitle: str_(it.subtitle, ""),
+        badge: str_(it.badge, ""),
+        accentHex: str_(it.accentHex, "#A78BFA"),
+        icon: str_(it.icon, "music").toLowerCase()
       };
     }) : [];
     return {
-      id: String(sec.id || ("section_" + idx)),
-      title: String(sec.title || "Section"),
-      style: String(sec.style || "CARDS").toUpperCase(),
+      id: str_(sec.id, "section_" + idx),
+      title: str_(sec.title, "Section"),
+      style: str_(sec.style, "CARDS").toUpperCase(),
+      cardWidthDp: clampNum_(sec.cardWidthDp, 100, 340, 158),
+      cardHeightDp: clampNum_(sec.cardHeightDp, 56, 260, 146),
+      cornerRadiusDp: clampNum_(sec.cornerRadiusDp, 0, 999, 20),
+      spacingDp: clampNum_(sec.spacingDp, 4, 32, 12),
+      borderWidthDp: clampNum_(sec.borderWidthDp, 0, 4, 1),
+      surfaceAlpha: clampNum_(sec.surfaceAlpha, 0.15, 1, 0.94),
+      entranceAnim: str_(sec.entranceAnim, "fade_up").toLowerCase(),
+      idleAnim: str_(sec.idleAnim, "none").toLowerCase(),
+      animDurationMs: clampNum_(sec.animDurationMs, 120, 1600, 460),
+      staggerMs: clampNum_(sec.staggerMs, 0, 220, 65),
       items: items
     };
   }) : def.sections;
 
   var navTabs = (Array.isArray(cfg.navTabs) && cfg.navTabs.length > 0) ? cfg.navTabs.map(function (tab, idx) {
     return {
-      id: String(tab.id || ("tab_" + idx)).toLowerCase(),
-      label: String(tab.label || "Tab"),
-      icon: String(tab.icon || "home").toLowerCase(),
+      id: str_(tab.id, "tab_" + idx).toLowerCase(),
+      label: str_(tab.label, "Tab"),
+      icon: str_(tab.icon, "home").toLowerCase(),
       visible: tab.visible !== false
     };
   }) : def.navTabs;
@@ -426,27 +531,77 @@ function sanitizeHomeConfig_(input, versionNum) {
   return {
     version: versionNum,
     updatedAtMs: Date.now(),
+    theme: {
+      bgTopHex: str_(theme.bgTopHex, def.theme.bgTopHex),
+      bgBottomHex: str_(theme.bgBottomHex, def.theme.bgBottomHex),
+      accentHex: str_(theme.accentHex, def.theme.accentHex),
+      surfaceHex: str_(theme.surfaceHex, def.theme.surfaceHex)
+    },
     header: {
-      badgeText: String(header.badgeText !== undefined ? header.badgeText : def.header.badgeText),
-      greetingTemplate: String(header.greetingTemplate !== undefined ? header.greetingTemplate : def.header.greetingTemplate),
-      subtitle: String(header.subtitle !== undefined ? header.subtitle : def.header.subtitle)
+      showLogo: header.showLogo !== false,
+      logoHeightDp: clampNum_(header.logoHeightDp, 16, 48, def.header.logoHeightDp),
+      badgeText: str_(header.badgeText, def.header.badgeText),
+      badgeCornerDp: clampNum_(header.badgeCornerDp, 0, 999, def.header.badgeCornerDp),
+      greetingTemplate: str_(header.greetingTemplate, def.header.greetingTemplate),
+      subtitle: str_(header.subtitle, def.header.subtitle),
+      showSyncDot: header.showSyncDot !== false
     },
     hero: {
       visible: hero.visible !== false,
-      eyebrow: String(hero.eyebrow !== undefined ? hero.eyebrow : def.hero.eyebrow),
-      title: String(hero.title !== undefined ? hero.title : def.hero.title),
-      subtitle: String(hero.subtitle !== undefined ? hero.subtitle : def.hero.subtitle),
-      ctaLabel: String(hero.ctaLabel !== undefined ? hero.ctaLabel : def.hero.ctaLabel),
-      ctaTab: String(hero.ctaTab || def.hero.ctaTab).toLowerCase(),
-      accentHex: String(hero.accentHex || def.hero.accentHex)
+      eyebrow: str_(hero.eyebrow, def.hero.eyebrow),
+      title: str_(hero.title, def.hero.title),
+      subtitle: str_(hero.subtitle, def.hero.subtitle),
+      ctaLabel: str_(hero.ctaLabel, def.hero.ctaLabel),
+      ctaTab: str_(hero.ctaTab, def.hero.ctaTab).toLowerCase(),
+      accentHex: str_(hero.accentHex, def.hero.accentHex),
+      gradientEndHex: str_(hero.gradientEndHex, def.hero.gradientEndHex),
+      borderHex: str_(hero.borderHex, def.hero.borderHex),
+      cornerRadiusDp: clampNum_(hero.cornerRadiusDp, 0, 999, def.hero.cornerRadiusDp),
+      borderWidthDp: clampNum_(hero.borderWidthDp, 0, 4, def.hero.borderWidthDp),
+      surfaceAlpha: clampNum_(hero.surfaceAlpha, 0.15, 1, def.hero.surfaceAlpha),
+      paddingDp: clampNum_(hero.paddingDp, 10, 36, def.hero.paddingDp),
+      minHeightDp: clampNum_(hero.minHeightDp, 90, 300, def.hero.minHeightDp),
+      alignment: str_(hero.alignment, def.hero.alignment).toLowerCase(),
+      entranceAnim: str_(hero.entranceAnim, def.hero.entranceAnim).toLowerCase(),
+      idleAnim: str_(hero.idleAnim, def.hero.idleAnim).toLowerCase(),
+      animDurationMs: clampNum_(hero.animDurationMs, 120, 1600, def.hero.animDurationMs)
     },
     sections: sections,
     miniPlayer: {
       visible: mp.visible !== false,
-      idleTitle: String(mp.idleTitle !== undefined ? mp.idleTitle : def.miniPlayer.idleTitle),
-      idleSubtitle: String(mp.idleSubtitle !== undefined ? mp.idleSubtitle : def.miniPlayer.idleSubtitle),
+      floating: mp.floating !== false,
+      cornerRadiusDp: clampNum_(mp.cornerRadiusDp, 0, 999, def.miniPlayer.cornerRadiusDp),
+      artCornerDp: clampNum_(mp.artCornerDp, 0, 999, def.miniPlayer.artCornerDp),
+      horizontalMarginDp: clampNum_(mp.horizontalMarginDp, 0, 32, def.miniPlayer.horizontalMarginDp),
+      bottomMarginDp: clampNum_(mp.bottomMarginDp, 0, 28, def.miniPlayer.bottomMarginDp),
+      borderWidthDp: clampNum_(mp.borderWidthDp, 0, 4, def.miniPlayer.borderWidthDp),
+      surfaceHex: str_(mp.surfaceHex, def.miniPlayer.surfaceHex),
+      borderHex: str_(mp.borderHex, def.miniPlayer.borderHex),
+      surfaceAlpha: clampNum_(mp.surfaceAlpha, 0.2, 1, def.miniPlayer.surfaceAlpha),
+      idleTitle: str_(mp.idleTitle, def.miniPlayer.idleTitle),
+      idleSubtitle: str_(mp.idleSubtitle, def.miniPlayer.idleSubtitle),
       showProgress: mp.showProgress !== false,
-      accentHex: String(mp.accentHex || def.miniPlayer.accentHex)
+      progressHeightDp: clampNum_(mp.progressHeightDp, 1, 8, def.miniPlayer.progressHeightDp),
+      accentHex: str_(mp.accentHex, def.miniPlayer.accentHex),
+      entranceAnim: str_(mp.entranceAnim, def.miniPlayer.entranceAnim).toLowerCase(),
+      idleAnim: str_(mp.idleAnim, def.miniPlayer.idleAnim).toLowerCase(),
+      animDurationMs: clampNum_(mp.animDurationMs, 120, 1600, def.miniPlayer.animDurationMs)
+    },
+    navBar: {
+      floating: Boolean(nb.floating),
+      cornerRadiusDp: clampNum_(nb.cornerRadiusDp, 0, 999, def.navBar.cornerRadiusDp),
+      horizontalMarginDp: clampNum_(nb.horizontalMarginDp, 0, 36, def.navBar.horizontalMarginDp),
+      bottomMarginDp: clampNum_(nb.bottomMarginDp, 0, 28, def.navBar.bottomMarginDp),
+      heightDp: clampNum_(nb.heightDp, 48, 88, def.navBar.heightDp),
+      surfaceHex: str_(nb.surfaceHex, def.navBar.surfaceHex),
+      borderHex: str_(nb.borderHex, def.navBar.borderHex),
+      borderWidthDp: clampNum_(nb.borderWidthDp, 0, 4, def.navBar.borderWidthDp),
+      indicatorCornerDp: clampNum_(nb.indicatorCornerDp, 0, 999, def.navBar.indicatorCornerDp),
+      accentHex: str_(nb.accentHex, def.navBar.accentHex),
+      showLabels: nb.showLabels !== false,
+      entranceAnim: str_(nb.entranceAnim, def.navBar.entranceAnim).toLowerCase(),
+      idleAnim: str_(nb.idleAnim, def.navBar.idleAnim).toLowerCase(),
+      animDurationMs: clampNum_(nb.animDurationMs, 120, 1600, def.navBar.animDurationMs)
     },
     navTabs: navTabs
   };

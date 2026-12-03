@@ -16,10 +16,22 @@ import kotlinx.serialization.json.Json
 import okhttp3.Request
 
 @Serializable
+data class KamalHomeThemeConfig(
+    val bgTopHex: String = "#160F29",
+    val bgBottomHex: String = "#05030A",
+    val accentHex: String = "#A78BFA",
+    val surfaceHex: String = "#171128",
+)
+
+@Serializable
 data class KamalHomeHeaderConfig(
+    val showLogo: Boolean = true,
+    val logoHeightDp: Int = 28,
     val badgeText: String = "Kamal Live",
+    val badgeCornerDp: Int = 999,
     val greetingTemplate: String = "Welcome, {name}",
     val subtitle: String = "Live web layout · updates on restart",
+    val showSyncDot: Boolean = true,
 )
 
 @Serializable
@@ -27,10 +39,21 @@ data class KamalHomeHeroConfig(
     val visible: Boolean = true,
     val eyebrow: String = "KAMAL LIVE",
     val title: String = "Crafted for Deep Listening",
-    val subtitle: String = "Edit cards, navigation tabs, and the player anytime from your laptop Web Studio.",
+    val subtitle: String = "Reshape cards, adjust curves, and tune live animations right from your laptop.",
     val ctaLabel: String = "Open Search",
     val ctaTab: String = "search",
     val accentHex: String = "#A78BFA",
+    val gradientEndHex: String = "#100B1E",
+    val borderHex: String = "#A78BFA",
+    val cornerRadiusDp: Int = 22,
+    val borderWidthDp: Float = 1f,
+    val surfaceAlpha: Float = 0.96f,
+    val paddingDp: Int = 20,
+    val minHeightDp: Int = 140,
+    val alignment: String = "start",
+    val entranceAnim: String = "fade_up",
+    val idleAnim: String = "pulse_glow",
+    val animDurationMs: Int = 520,
 )
 
 @Serializable
@@ -40,6 +63,7 @@ data class KamalHomeItemConfig(
     val subtitle: String = "",
     val badge: String = "",
     val accentHex: String = "#A78BFA",
+    val icon: String = "music",
 )
 
 @Serializable
@@ -47,16 +71,57 @@ data class KamalHomeSectionConfig(
     val id: String = "",
     val title: String = "",
     val style: String = "CARDS",
+    val cardWidthDp: Int = 158,
+    val cardHeightDp: Int = 146,
+    val cornerRadiusDp: Int = 20,
+    val spacingDp: Int = 12,
+    val borderWidthDp: Float = 1f,
+    val surfaceAlpha: Float = 0.94f,
+    val entranceAnim: String = "fade_up",
+    val idleAnim: String = "none",
+    val animDurationMs: Int = 460,
+    val staggerMs: Int = 65,
     val items: List<KamalHomeItemConfig> = emptyList(),
 )
 
 @Serializable
 data class KamalMiniPlayerConfig(
     val visible: Boolean = true,
+    val floating: Boolean = true,
+    val cornerRadiusDp: Int = 24,
+    val artCornerDp: Int = 14,
+    val horizontalMarginDp: Int = 14,
+    val bottomMarginDp: Int = 8,
+    val borderWidthDp: Float = 1f,
+    val surfaceHex: String = "#171128",
+    val borderHex: String = "#A78BFA",
+    val surfaceAlpha: Float = 0.94f,
     val idleTitle: String = "Not playing",
-    val idleSubtitle: String = "Ready for playback",
+    val idleSubtitle: String = "Pick a track to begin listening",
     val showProgress: Boolean = true,
+    val progressHeightDp: Int = 3,
     val accentHex: String = "#A78BFA",
+    val entranceAnim: String = "fade_up",
+    val idleAnim: String = "breathe",
+    val animDurationMs: Int = 480,
+)
+
+@Serializable
+data class KamalNavBarConfig(
+    val floating: Boolean = false,
+    val cornerRadiusDp: Int = 0,
+    val horizontalMarginDp: Int = 0,
+    val bottomMarginDp: Int = 0,
+    val heightDp: Int = 66,
+    val surfaceHex: String = "#0D0818",
+    val borderHex: String = "#A78BFA",
+    val borderWidthDp: Float = 1f,
+    val indicatorCornerDp: Int = 14,
+    val accentHex: String = "#A78BFA",
+    val showLabels: Boolean = true,
+    val entranceAnim: String = "fade",
+    val idleAnim: String = "none",
+    val animDurationMs: Int = 420,
 )
 
 @Serializable
@@ -72,10 +137,12 @@ data class KamalRemoteHomeConfig(
     val ok: Boolean = true,
     val version: Int = 1,
     val updatedAtMs: Long = 0L,
+    val theme: KamalHomeThemeConfig = KamalHomeThemeConfig(),
     val header: KamalHomeHeaderConfig = KamalHomeHeaderConfig(),
     val hero: KamalHomeHeroConfig = KamalHomeHeroConfig(),
     val sections: List<KamalHomeSectionConfig> = defaultSections(),
     val miniPlayer: KamalMiniPlayerConfig = KamalMiniPlayerConfig(),
+    val navBar: KamalNavBarConfig = KamalNavBarConfig(),
     val navTabs: List<KamalNavTabConfig> = defaultTabs(),
 ) {
     companion object {
@@ -85,18 +152,21 @@ data class KamalRemoteHomeConfig(
                 title = "Quick Picks",
                 style = "CARDS",
                 items = listOf(
-                    KamalHomeItemConfig("qp_1", "Midnight Lavender", "Lo-Fi · Chill Beats", "Mix", "#8B5CF6"),
-                    KamalHomeItemConfig("qp_2", "Velvet Echoes", "Ambient · Electronic", "Live", "#A78BFA"),
-                    KamalHomeItemConfig("qp_3", "Obsidian Drift", "Late Night Vibes", "Focus", "#6D28D9"),
+                    KamalHomeItemConfig("qp_1", "Midnight Lavender", "Lo-Fi · Chill Beats", "Mix", "#8B5CF6", "music"),
+                    KamalHomeItemConfig("qp_2", "Velvet Echoes", "Ambient · Electronic", "Live", "#A78BFA", "radio"),
+                    KamalHomeItemConfig("qp_3", "Obsidian Drift", "Late Night Vibes", "Focus", "#6D28D9", "explore"),
                 ),
             ),
             KamalHomeSectionConfig(
                 id = "spotlight",
                 title = "Studio Highlights",
                 style = "LIST",
+                cardHeightDp = 72,
+                cornerRadiusDp = 18,
+                entranceAnim = "spring_slide",
                 items = listOf(
-                    KamalHomeItemConfig("sp_1", "Web Synced Account", "Sign in cleanly across restarts", "Web", "#C4B5FD"),
-                    KamalHomeItemConfig("sp_2", "Live Laptop Control", "Changes publish straight to Kamal on restart", "Studio", "#A78BFA"),
+                    KamalHomeItemConfig("sp_1", "Web Synced Account", "Sign in cleanly across restarts", "Web", "#C4B5FD", "person"),
+                    KamalHomeItemConfig("sp_2", "Live Laptop Control", "Changes publish straight to Kamal on restart", "Studio", "#A78BFA", "settings"),
                 ),
             ),
         )
@@ -118,9 +188,8 @@ data class KamalRemoteHomeState(
 )
 
 /**
- * Fetches and caches live homepage structure from the Kamal Web Studio backend.
- * Triggered on every app start/restart so edits published from your laptop apply
- * live to the homepage, hero, cards, mini player, and bottom navigation bar.
+ * Fetches and caches live homepage geometry, curve, color, and animation settings
+ * from the Kamal Web Studio backend on every app start/restart.
  */
 object KamalRemoteHomeRepository {
 
