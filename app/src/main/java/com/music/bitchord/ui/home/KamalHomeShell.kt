@@ -154,9 +154,13 @@ fun KamalHomeShell(
     val searchResults by viewModel.results.collectAsStateWithLifecycle()
 
     val visibleTabs = remember(config.navTabs) {
-        config.navTabs.filter { it.visible }.ifEmpty {
-            listOf(KamalNavTabConfig("home", "Home", "home", true))
-        }
+        val base = config.navTabs.filter { it.visible }.toMutableList()
+        if (base.none { it.id == "home" }) base.add(0, KamalNavTabConfig("home", "Home", "home", true))
+        if (base.none { it.id == "search" }) base.add(KamalNavTabConfig("search", "Search", "search", true))
+        if (base.none { it.id == "library" }) base.add(KamalNavTabConfig("library", "Your Library", "library", true))
+        if (base.none { it.id == "kamal" }) base.add(KamalNavTabConfig("kamal", "Kamal", "kamal", true))
+        if (base.none { it.id == "create" }) base.add(KamalNavTabConfig("create", "Create", "add", true))
+        base
     }
 
     var selectedBottomTab by rememberSaveable { mutableStateOf("home") }
