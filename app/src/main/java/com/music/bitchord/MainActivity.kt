@@ -12,16 +12,18 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.music.bitchord.auth.KamalLocalAuth
+import com.music.bitchord.auth.KamalWebAuth
 import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.data.listentogether.JamInviteLink
 import com.music.bitchord.data.listentogether.ListenTogether
+import com.music.bitchord.data.remote.KamalRemoteHomeRepository
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.MusicLink
 import com.music.bitchord.playback.PlayerDeepLink
@@ -63,11 +65,18 @@ class MainActivity : AppCompatActivity() {
 private fun KamalApp(
     viewModel: MainViewModel = viewModel(),
 ) {
+    val context = LocalContext.current
     val controller = rememberMediaController()
     val playerState = rememberPlayerState(controller)
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
     val account by viewModel.account.collectAsStateWithLifecycle()
     val onboardingComplete by AppSettings.onboardingComplete.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        KamalRemoteHomeRepository.hydrateCache(context)
+        KamalRemoteHomeRepository.refreshFromWeb(context)
+        KamalWebAuth.verifyActiveSession(context)
+    }
 
     AnimatedContent(
         targetState = onboardingComplete,
@@ -96,15 +105,20 @@ private fun KamalApp(
                 },
             )
         } else {
-            val context = LocalContext.current
-            val localAccount = remember(completed) { KamalLocalAuth.activeAccount(context) }
+            val webUser = remember(completed) { KamalWebAuth.activeUser(context) }
             KamalHomeShell(
                 displayName = ListenTogether.nickname()
-                    .ifBlank { localAccount?.displayName.orEmpty() }
+                    .ifBlank { webUser?.displayName.orEmpty() }
                     .ifBlank { account?.name.orEmpty() },
-                signedIn = signedIn || localAccount != null,
+                accountEmail = webUser?.email.orEmpty(),
+                signedIn = signedIn || webUser != null,
                 controller = controller,
                 playerState = playerState,
+                onSignOut = {
+                    KamalWebAuth.signOut(context)
+                    ListenTogether.setNickname("")
+                    AppSettings.resetOnboarding()
+                },
             )
         }
     }

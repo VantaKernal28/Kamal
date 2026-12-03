@@ -2,6 +2,7 @@ package com.music.bitchord.ui.onboarding
 
 import android.graphics.Color as AndroidColor
 import android.net.Uri
+import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.LinearEasing
@@ -110,7 +111,11 @@ fun LoopingLavenderBackground(
 
         AndroidView(
             factory = { ctx ->
-                PlayerView(ctx).apply {
+                (LayoutInflater.from(ctx).inflate(
+                    R.layout.kamal_texture_player_view,
+                    null,
+                    false,
+                ) as PlayerView).apply {
                     useController = false
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     setShutterBackgroundColor(AndroidColor.TRANSPARENT)

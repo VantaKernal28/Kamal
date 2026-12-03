@@ -81,6 +81,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -115,14 +116,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
 import com.music.bitchord.auth.CapturedSession
-import com.music.bitchord.auth.KamalAuthResult
-import com.music.bitchord.auth.KamalLocalAuth
-import com.music.bitchord.auth.KamalWelcomeMailer
+import com.music.bitchord.auth.KamalWebAuth
+import com.music.bitchord.auth.KamalWebAuthResult
+import com.music.bitchord.auth.KamalWebResetResult
 import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.auth.YtMusicLoginScreen
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.ic_google_g
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private enum class AuthFlowStep {
     LAUNCH,
@@ -158,6 +160,7 @@ fun KamalOnboardingExperience(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
 
     var step by rememberSaveable { mutableStateOf(AuthFlowStep.LAUNCH) }
     var previousStep by remember { mutableStateOf(AuthFlowStep.LAUNCH) }
@@ -165,7 +168,9 @@ fun KamalOnboardingExperience(
     var forgotPasswordOpen by remember { mutableStateOf(false) }
 
     var showStartButton by remember { mutableStateOf(false) }
+    var recedeAlmostDone by remember { mutableStateOf(false) }
     var recedeFinished by remember { mutableStateOf(false) }
+    var authLoading by remember { mutableStateOf(false) }
 
     // Shared form state
     var formName by rememberSaveable { mutableStateOf(initialName) }
@@ -179,20 +184,26 @@ fun KamalOnboardingExperience(
     fun navigateTo(next: AuthFlowStep) {
         previousStep = step
         authError = null
-        if (next == AuthFlowStep.WARNING) {
+        authLoading = false
+        if (next == AuthFlowStep.WARNING || next == AuthFlowStep.LAUNCH) {
+            recedeAlmostDone = false
             recedeFinished = false
         }
         step = next
     }
 
-    // Safety fallback so Start always reveals even if video transition callback is delayed
+    // Safety fallback so Start and Warning notice reveal even on low-end decoders
     LaunchedEffect(step) {
         if (step == AuthFlowStep.LAUNCH && !showStartButton) {
             delay(3600L)
             showStartButton = true
         }
+        if (step == AuthFlowStep.WARNING && !recedeAlmostDone) {
+            delay(2050L)
+            recedeAlmostDone = true
+        }
         if (step == AuthFlowStep.WARNING && !recedeFinished) {
-            delay(2850L)
+            delay(2750L)
             recedeFinished = true
         }
     }
@@ -245,7 +256,7 @@ fun KamalOnboardingExperience(
             AuthFlowStep.LOGIN, AuthFlowStep.SIGN_UP -> 0.96f
         },
         animationSpec = when {
-            step == AuthFlowStep.WARNING -> tween(durationMillis = 1200, easing = FastOutSlowInEasing)
+            step == AuthFlowStep.WARNING -> tween(durationMillis = 1500, easing = FastOutSlowInEasing)
             returningToGateFromAuth -> tween(durationMillis = 360, easing = FastOutSlowInEasing)
             step == AuthFlowStep.AUTH_GATE -> tween(durationMillis = 760, easing = FastOutSlowInEasing)
             else -> tween(durationMillis = 500, easing = FastOutSlowInEasing)
@@ -268,14 +279,14 @@ fun KamalOnboardingExperience(
             AuthFlowStep.WARNING -> if (recedeFinished) 0f else 1f
             else -> 0f
         },
-        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 540, easing = FastOutSlowInEasing),
         label = "gardenPlayerAlpha",
     )
 
     val wordmarkAlphaState = animateFloatAsState(
         targetValue = when (step) {
             AuthFlowStep.LAUNCH -> 0f
-            AuthFlowStep.WARNING -> if (recedeFinished) 1f else 0f
+            AuthFlowStep.WARNING -> if (recedeAlmostDone || recedeFinished) 1f else 0f
             AuthFlowStep.AUTH_GATE, AuthFlowStep.LOGIN, AuthFlowStep.SIGN_UP -> 1f
         },
         animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
@@ -285,7 +296,7 @@ fun KamalOnboardingExperience(
     val centerAuraAlphaState = animateFloatAsState(
         targetValue = when (step) {
             AuthFlowStep.AUTH_GATE -> 0.34f
-            AuthFlowStep.WARNING -> if (recedeFinished) 0.14f else 0f
+            AuthFlowStep.WARNING -> if (recedeAlmostDone || recedeFinished) 0.14f else 0f
             else -> 0f
         },
         animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
@@ -305,12 +316,14 @@ fun KamalOnboardingExperience(
         val screenHeight = maxHeight
         val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-        // 1. Looping lavender gradient video backdrop (visible on Auth Gate and softly behind Login/Sign Up)
-        LoopingLavenderBackground(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = gradientLoopAlphaState.value },
-        )
+        // 1. Looping lavender gradient video backdrop (mounted once leaving LAUNCH to keep LAUNCH decoders free)
+        if (step != AuthFlowStep.LAUNCH || gradientLoopAlphaState.value > 0.01f) {
+            LoopingLavenderBackground(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = gradientLoopAlphaState.value },
+            )
+        }
 
         // 2. Smooth black veil (pure #000000 fade-out on Warning, deep obsidian on Login/SignUp)
         Box(
@@ -342,12 +355,13 @@ fun KamalOnboardingExperience(
             )
         }
 
+        val settleWarningOffsetY = if (step == AuthFlowStep.WARNING && (recedeAlmostDone || recedeFinished)) (-52).dp else 0.dp
+
         // 4. Two-part Floral Kamal Garden Video Player (LAUNCH -> Start -> WARNING recede)
         if (step == AuthFlowStep.LAUNCH || step == AuthFlowStep.WARNING || gardenPlayerAlphaState.value > 0.01f) {
-            val gardenTargetOffsetY = if (step == AuthFlowStep.WARNING) (-52).dp else 0.dp
             val gardenOffsetYState = animateDpAsState(
-                targetValue = gardenTargetOffsetY,
-                animationSpec = spring(dampingRatio = 0.86f, stiffness = 260f),
+                targetValue = settleWarningOffsetY,
+                animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
                 label = "gardenOffsetY",
             )
             Box(
@@ -366,6 +380,7 @@ fun KamalOnboardingExperience(
                         GardenVideoPhase.RECEDE_AND_END
                     },
                     onBloomReady = { showStartButton = true },
+                    onRecedeAlmostDone = { recedeAlmostDone = true },
                     onRecedeComplete = { recedeFinished = true },
                 )
             }
@@ -374,7 +389,7 @@ fun KamalOnboardingExperience(
         // 5. Persistent Kamal Wordmark (takes over cleanly after garden recede, stays across Auth Gate / Login / Sign Up)
         val targetLogoOffsetY = when (step) {
             AuthFlowStep.LAUNCH -> 0.dp
-            AuthFlowStep.WARNING -> (-52).dp
+            AuthFlowStep.WARNING -> settleWarningOffsetY
             AuthFlowStep.AUTH_GATE -> 0.dp
             AuthFlowStep.LOGIN, AuthFlowStep.SIGN_UP -> -(screenHeight / 2f) + statusBarTop + 34.dp
         }
@@ -382,7 +397,11 @@ fun KamalOnboardingExperience(
 
         val logoPositionYState = animateDpAsState(
             targetValue = targetLogoOffsetY,
-            animationSpec = spring(dampingRatio = 0.86f, stiffness = 280f),
+            animationSpec = if (step == AuthFlowStep.WARNING) {
+                tween(durationMillis = 700, easing = FastOutSlowInEasing)
+            } else {
+                spring(dampingRatio = 0.86f, stiffness = 280f)
+            },
             label = "persistentLogoY",
         )
         val logoStateScaleState = animateFloatAsState(
@@ -495,6 +514,7 @@ fun KamalOnboardingExperience(
                 )
 
                 AuthFlowStep.WARNING -> WarningStepContent(
+                    visible = recedeAlmostDone || recedeFinished,
                     onContinueClick = { navigateTo(AuthFlowStep.AUTH_GATE) },
                 )
 
@@ -508,6 +528,7 @@ fun KamalOnboardingExperience(
                     val isSignUp = currentStep == AuthFlowStep.SIGN_UP
                     AuthFormBody(
                         isSignUp = isSignUp,
+                        isLoading = authLoading,
                         name = formName,
                         onNameChange = { formName = it; authError = null },
                         email = formEmail,
@@ -523,13 +544,16 @@ fun KamalOnboardingExperience(
                         errorMessage = authError,
                         onForgotPassword = { forgotPasswordOpen = true },
                         onSwitchMode = {
-                            navigateTo(if (isSignUp) AuthFlowStep.LOGIN else AuthFlowStep.SIGN_UP)
+                            if (!authLoading) {
+                                navigateTo(if (isSignUp) AuthFlowStep.LOGIN else AuthFlowStep.SIGN_UP)
+                            }
                         },
                         onGoogleClick = {
                             focusManager.clearFocus()
                             googleSheetOpen = true
                         },
                         onSubmit = {
+                            if (authLoading) return@AuthFormBody
                             focusManager.clearFocus()
                             if (isSignUp) {
                                 if (formPassword != formConfirmPassword) {
@@ -540,29 +564,33 @@ fun KamalOnboardingExperience(
                                     authError = "Please accept the Terms of Use & Privacy Policy."
                                     return@AuthFormBody
                                 }
-                                when (val res = KamalLocalAuth.signUp(context, formName, formEmail, formPassword)) {
-                                    is KamalAuthResult.Error -> authError = res.message
-                                    is KamalAuthResult.Success -> {
-                                        authError = null
-                                        onProfileSubmit(res.account.displayName)
-                                        KamalWelcomeMailer.sendWelcomeOnSignUp(
-                                            email = res.account.email,
-                                            displayName = res.account.displayName,
-                                        )
-                                        onFinish()
+                                authError = null
+                                authLoading = true
+                                scope.launch {
+                                    val res = KamalWebAuth.signUp(context, formName, formEmail, formPassword)
+                                    authLoading = false
+                                    when (res) {
+                                        is KamalWebAuthResult.Error -> authError = res.message
+                                        is KamalWebAuthResult.Success -> {
+                                            authError = null
+                                            onProfileSubmit(res.user.displayName)
+                                            onFinish()
+                                        }
                                     }
                                 }
                             } else {
-                                when (val res = KamalLocalAuth.logIn(context, formEmail, formPassword, rememberMe)) {
-                                    is KamalAuthResult.Error -> authError = res.message
-                                    is KamalAuthResult.Success -> {
-                                        authError = null
-                                        onProfileSubmit(res.account.displayName)
-                                        KamalWelcomeMailer.sendWelcomeBackOnLogin(
-                                            email = res.account.email,
-                                            displayName = res.account.displayName,
-                                        )
-                                        onFinish()
+                                authError = null
+                                authLoading = true
+                                scope.launch {
+                                    val res = KamalWebAuth.logIn(context, formEmail, formPassword, rememberMe)
+                                    authLoading = false
+                                    when (res) {
+                                        is KamalWebAuthResult.Error -> authError = res.message
+                                        is KamalWebAuthResult.Success -> {
+                                            authError = null
+                                            onProfileSubmit(res.user.displayName)
+                                            onFinish()
+                                        }
                                     }
                                 }
                             }
@@ -640,85 +668,97 @@ private fun LaunchOverlayControls(
 
 @Composable
 private fun WarningStepContent(
+    visible: Boolean,
     onContinueClick: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .navigationBarsPadding()
-            .padding(horizontal = 32.dp),
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(580, easing = FastOutSlowInEasing)) +
+            slideInVertically(
+                initialOffsetY = { it / 12 },
+                animationSpec = tween(620, easing = CinematicResolveEasing),
+            ),
+        exit = fadeOut(tween(240, easing = FastOutSlowInEasing)),
+        modifier = Modifier.fillMaxSize(),
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .align(Alignment.Center)
-                .padding(top = 186.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .padding(horizontal = 32.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
+            Column(
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .background(Color(0xFF161026))
-                    .border(1.dp, Color(0xFF332854), CircleShape)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .align(Alignment.Center)
+                    .padding(top = 186.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Shield,
-                    contentDescription = null,
-                    tint = Color(0xFFC4B5FD),
-                    modifier = Modifier.size(14.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color(0xFF161026))
+                        .border(1.dp, Color(0xFF332854), CircleShape)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Shield,
+                        contentDescription = null,
+                        tint = Color(0xFFC4B5FD),
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "DEVELOPER NOTICE",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 10.5.sp,
+                            letterSpacing = 1.4.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = Color(0xFFC4B5FD),
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
                 Text(
-                    text = "DEVELOPER NOTICE",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontSize = 10.5.sp,
-                        letterSpacing = 1.4.sp,
-                        fontWeight = FontWeight.SemiBold,
+                    text = "This app is currently under development, and any attempt to modify this app to bypass provider restrictions is strictly prohibited.",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.5.sp,
+                        lineHeight = 20.sp,
                     ),
-                    color = Color(0xFFC4B5FD),
+                    color = Color(0xFFB5ACCF),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(max = 310.dp),
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Text(
-                text = "This app is currently under development, and any attempt to modify this app to bypass provider restrictions is strictly prohibited.",
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 13.5.sp,
-                    lineHeight = 20.sp,
-                ),
-                color = Color(0xFFB5ACCF),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 310.dp),
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 48.dp)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
-            Button(
-                onClick = onContinueClick,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFEDE9FE),
-                    contentColor = Color(0xFF130B24),
-                ),
-                contentPadding = PaddingValues(horizontal = 42.dp, vertical = 15.dp),
-                modifier = Modifier.height(52.dp),
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 48.dp)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = "Continue",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.SemiBold,
+                Button(
+                    onClick = onContinueClick,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFEDE9FE),
+                        contentColor = Color(0xFF130B24),
                     ),
-                )
+                    contentPadding = PaddingValues(horizontal = 42.dp, vertical = 15.dp),
+                    modifier = Modifier.height(52.dp),
+                ) {
+                    Text(
+                        text = "Continue",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -819,6 +859,7 @@ private fun AuthGateContent(
 @Composable
 private fun AuthFormBody(
     isSignUp: Boolean,
+    isLoading: Boolean,
     name: String,
     onNameChange: (String) -> Unit,
     email: String,
@@ -1002,6 +1043,7 @@ private fun AuthFormBody(
 
                     Button(
                         onClick = onSubmit,
+                        enabled = !isLoading,
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFC4B5FD),
@@ -1011,13 +1053,29 @@ private fun AuthFormBody(
                             .fillMaxWidth()
                             .height(54.dp),
                     ) {
-                        Text(
-                            text = if (isSignUp) "Sign Up" else "Log In",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = 15.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                        )
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = Color(0xFF110A22),
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = if (isSignUp) "Creating Account..." else "Signing In...",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                            )
+                        } else {
+                            Text(
+                                text = if (isSignUp) "Sign Up" else "Log In",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(20.dp))
@@ -1306,9 +1364,14 @@ private fun ForgotPasswordModal(
     onResetSuccess: (email: String) -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var email by rememberSaveable { mutableStateOf(initialEmail) }
+    var code by rememberSaveable { mutableStateOf("") }
     var newPassword by rememberSaveable { mutableStateOf("") }
+    var codeSent by rememberSaveable { mutableStateOf(false) }
     var showPassword by rememberSaveable { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    var infoMessage by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
     Box(
@@ -1353,7 +1416,11 @@ private fun ForgotPasswordModal(
 
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Enter your registered Kamal email and choose a new password.",
+                text = if (!codeSent) {
+                    "Enter your registered Kamal email to receive a 6-digit verification code."
+                } else {
+                    "Enter the 6-digit code sent to your inbox and pick a new password."
+                },
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                 color = Color(0xFFA298BE),
             )
@@ -1367,25 +1434,49 @@ private fun ForgotPasswordModal(
                 leadingIcon = Icons.Rounded.Email,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Next,
+                    imeAction = if (codeSent) ImeAction.Next else ImeAction.Done,
                 ),
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            if (codeSent) {
+                Spacer(modifier = Modifier.height(12.dp))
 
-            KamalAuthInputField(
-                value = newPassword,
-                onValueChange = { newPassword = it; error = null },
-                placeholder = "New Password (6+ chars)",
-                leadingIcon = Icons.Rounded.Lock,
-                isPassword = true,
-                passwordVisible = showPassword,
-                onTogglePassword = { showPassword = !showPassword },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done,
-                ),
-            )
+                KamalAuthInputField(
+                    value = code,
+                    onValueChange = { code = it.take(8); error = null },
+                    placeholder = "6-Digit Code",
+                    leadingIcon = Icons.Rounded.Shield,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Next,
+                    ),
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                KamalAuthInputField(
+                    value = newPassword,
+                    onValueChange = { newPassword = it; error = null },
+                    placeholder = "New Password (6+ chars)",
+                    leadingIcon = Icons.Rounded.Lock,
+                    isPassword = true,
+                    passwordVisible = showPassword,
+                    onTogglePassword = { showPassword = !showPassword },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done,
+                    ),
+                )
+            }
+
+            if (infoMessage != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = infoMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
+                    color = Color(0xFF86EFAC),
+                )
+            }
 
             if (error != null) {
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1400,11 +1491,33 @@ private fun ForgotPasswordModal(
 
             Button(
                 onClick = {
-                    when (val res = KamalLocalAuth.resetPassword(context, email, newPassword)) {
-                        is KamalAuthResult.Error -> error = res.message
-                        is KamalAuthResult.Success -> onResetSuccess(res.account.email)
+                    if (loading) return@Button
+                    error = null
+                    loading = true
+                    scope.launch {
+                        if (!codeSent) {
+                            val res = KamalWebAuth.requestPasswordReset(context, email)
+                            loading = false
+                            when (res) {
+                                is KamalWebResetResult.Error -> error = res.message
+                                is KamalWebResetResult.Success -> {
+                                    infoMessage = res.message
+                                    codeSent = true
+                                }
+                            }
+                        } else {
+                            val res = KamalWebAuth.confirmPasswordReset(context, email, code, newPassword)
+                            loading = false
+                            when (res) {
+                                is KamalWebResetResult.Error -> error = res.message
+                                is KamalWebResetResult.Success -> {
+                                    onResetSuccess(email.trim().lowercase())
+                                }
+                            }
+                        }
                     }
                 },
+                enabled = !loading,
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFFC4B5FD),
@@ -1414,9 +1527,36 @@ private fun ForgotPasswordModal(
                     .fillMaxWidth()
                     .height(48.dp),
             ) {
+                if (loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = Color(0xFF110A22),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(if (!codeSent) "Sending Code..." else "Updating...")
+                } else {
+                    Text(
+                        text = if (!codeSent) "Send Reset Code" else "Verify & Update Password",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                }
+            }
+
+            if (!codeSent) {
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "Update Password",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    text = "Already have a reset code?",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = Color(0xFFC4B5FD),
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { codeSent = true; error = null }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
         }
