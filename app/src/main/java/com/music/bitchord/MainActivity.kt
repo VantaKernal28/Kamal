@@ -23,22 +23,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.data.listentogether.JamInviteLink
+import com.music.bitchord.data.listentogether.ListenTogether
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.MusicLink
 import com.music.bitchord.playback.PlayerDeepLink
 import com.music.bitchord.playback.rememberMediaController
 import com.music.bitchord.playback.rememberPlayerState
 import com.music.bitchord.ui.MainViewModel
-import com.music.bitchord.ui.onboarding.KamalOnboardingScreen
+import com.music.bitchord.ui.onboarding.KamalOnboardingExperience
 import com.music.bitchord.ui.theme.KamalTheme
 import com.music.bitchord.ui.theme.SystemBarIcons
 
@@ -72,27 +73,41 @@ class MainActivity : AppCompatActivity() {
 private fun KamalApp(
     viewModel: MainViewModel = viewModel(),
 ) {
-    // Keep Media3 controller & playback state wired to the core service
     val controller = rememberMediaController()
     val playerState = rememberPlayerState(controller)
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
-
-    var onboardingCompleted by rememberSaveable { mutableStateOf(false) }
+    val account by viewModel.account.collectAsStateWithLifecycle()
+    val onboardingComplete by AppSettings.onboardingComplete.collectAsStateWithLifecycle()
 
     AnimatedContent(
-        targetState = onboardingCompleted,
+        targetState = onboardingComplete,
         transitionSpec = {
-            fadeIn(tween(500)) togetherWith fadeOut(tween(400))
+            fadeIn(tween(480)) togetherWith fadeOut(tween(360))
         },
-        label = "kamalRootFlow",
+        label = "kamalRootState",
         modifier = Modifier.fillMaxSize(),
-    ) { enteredApp ->
-        if (!enteredApp) {
-            KamalOnboardingScreen(
-                onStartClick = { onboardingCompleted = true },
+    ) { completed ->
+        if (!completed) {
+            KamalOnboardingExperience(
+                initialName = remember {
+                    ListenTogether.nickname().ifBlank { account?.name.orEmpty() }
+                },
+                onProfileSubmit = { chosenName ->
+                    ListenTogether.setNickname(chosenName)
+                },
+                onGoogleSessionCaptured = { session, onResult ->
+                    viewModel.onWebSession(session, WebSessionMode.SIGN_IN, onResult)
+                },
+                onListenOffline = {
+                    AppSettings.setOnboardingComplete()
+                },
+                onFinish = {
+                    AppSettings.setOnboardingComplete()
+                },
             )
         } else {
             KamalShellPlaceholder(
+                displayName = ListenTogether.nickname().ifBlank { account?.name.orEmpty() },
                 signedIn = signedIn,
                 isPlaying = playerState.isPlaying,
             )
@@ -102,6 +117,7 @@ private fun KamalApp(
 
 @Composable
 private fun KamalShellPlaceholder(
+    displayName: String,
     signedIn: Boolean,
     isPlaying: Boolean,
 ) {
@@ -118,13 +134,14 @@ private fun KamalShellPlaceholder(
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                text = "Kamal",
+                text = if (displayName.isNotBlank()) "Welcome, $displayName" else "Kamal",
                 style = MaterialTheme.typography.displayLarge,
                 color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = if (signedIn) "Signed in · Core skeleton active" else "Ready for Spotify-style Home, Search & Library",
+                text = if (signedIn) "Google synced" else "Offline / local mode",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
