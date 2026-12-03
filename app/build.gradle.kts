@@ -34,6 +34,21 @@ val lastfmSecret: String = (
         ?: System.getenv("LASTFM_SECRET")
         ?: ""
     ).trim()
+val resendApiKey: String = (
+    localProps.getProperty("RESEND_API_KEY")
+        ?: System.getenv("RESEND_API_KEY")
+        ?: ""
+    ).trim()
+val resendFromEmail: String = (
+    localProps.getProperty("RESEND_FROM_EMAIL")
+        ?: System.getenv("RESEND_FROM_EMAIL")
+        ?: "Kamal <onboarding@resend.dev>"
+    ).trim()
+val kamalEmailWebhookUrl: String = (
+    localProps.getProperty("KAMAL_EMAIL_WEBHOOK_URL")
+        ?: System.getenv("KAMAL_EMAIL_WEBHOOK_URL")
+        ?: ""
+    ).trim()
 
 /*
  * Where Listen Together's party server lives. Not a credential — it is a public
@@ -109,6 +124,9 @@ android {
         // the same GitHub release, told apart by file name. See
         // AppUpdateChecker.apkAssetUrl.
         buildConfigField("String", "UPDATE_APK_PREFIX", "\"Kamal-\"")
+        buildConfigField("String", "RESEND_API_KEY", "\"${resendApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "RESEND_FROM_EMAIL", "\"${resendFromEmail.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "KAMAL_EMAIL_WEBHOOK_URL", "\"${kamalEmailWebhookUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
 
     splits {

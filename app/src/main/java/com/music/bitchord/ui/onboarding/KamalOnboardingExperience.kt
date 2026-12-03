@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -88,8 +89,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -97,8 +100,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -111,9 +119,13 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
 import com.music.bitchord.auth.CapturedSession
+import com.music.bitchord.auth.KamalAuthResult
+import com.music.bitchord.auth.KamalLocalAuth
+import com.music.bitchord.auth.KamalWelcomeMailer
 import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.auth.YtMusicLoginScreen
 import com.music.bitchord.sharedui.resources.Res
@@ -135,11 +147,11 @@ private val SmoothEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
  * Unified Launch, Warning, Auth Gate, Log In, and Sign Up experience:
- * - [LoopingLavenderBackground] stays mounted continuously so ExoPlayer never stutters.
- * - The single `kamal_lavender.png` wordmark forms cleanly on [AuthFlowStep.LAUNCH] and
- *   remains persistent across every step — never fading out, smoothly animating its
- *   position and scale into the top header on [AuthFlowStep.LOGIN]/[AuthFlowStep.SIGN_UP]
- *   and gliding back to center when returning to [AuthFlowStep.AUTH_GATE].
+ * - [LoopingLavenderBackground] stays mounted continuously with zero ExoPlayer stutters.
+ * - All animated opacities/offsets/scales are read inside `drawBehind` and `graphicsLayer`
+ *   lambdas so transitions run smoothly without per-frame recompositions.
+ * - The Back button and persistent `kamal_lavender.png` wordmark remain anchored at the
+ *   top without fading out when switching between Log In and Sign Up.
  */
 @Composable
 fun KamalOnboardingExperience(
@@ -150,9 +162,14 @@ fun KamalOnboardingExperience(
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+
     var step by rememberSaveable { mutableStateOf(AuthFlowStep.LAUNCH) }
     var previousStep by remember { mutableStateOf(AuthFlowStep.LAUNCH) }
-    var googleSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var googleSheetOpen by remember { mutableStateOf(false) }
+    var forgotPasswordOpen by remember { mutableStateOf(false) }
+    var googleButtonBounds by remember { mutableStateOf<Rect?>(null) }
 
     // Persistent Sony-inspired launch formation values
     val logoAlpha = remember { Animatable(0f) }
@@ -161,12 +178,21 @@ fun KamalOnboardingExperience(
     val logoFormationOffsetY = remember { Animatable(22f) }
     val auraAlpha = remember { Animatable(0f) }
     val auraScale = remember { Animatable(0.6f) }
+    var blurActive by remember { mutableStateOf(true) }
     var showStartButton by remember { mutableStateOf(false) }
 
-    val focusManager = LocalFocusManager.current
+    // Shared form state so switching Log In <-> Sign Up feels continuous
+    var formName by rememberSaveable { mutableStateOf(initialName) }
+    var formEmail by rememberSaveable { mutableStateOf("") }
+    var formPassword by rememberSaveable { mutableStateOf("") }
+    var formConfirmPassword by rememberSaveable { mutableStateOf("") }
+    var acceptedTerms by rememberSaveable { mutableStateOf(false) }
+    var rememberMe by rememberSaveable { mutableStateOf(true) }
+    var authError by remember { mutableStateOf<String?>(null) }
 
     fun navigateTo(next: AuthFlowStep) {
         previousStep = step
+        authError = null
         step = next
     }
 
@@ -188,6 +214,7 @@ fun KamalOnboardingExperience(
             }
             launch {
                 logoBlurProgress.animateTo(0f, animationSpec = tween(1250, easing = CinematicResolveEasing))
+                blurActive = false
             }
             launch {
                 logoFormationOffsetY.animateTo(0f, animationSpec = tween(1300, easing = CinematicResolveEasing))
@@ -197,21 +224,18 @@ fun KamalOnboardingExperience(
         showStartButton = true
     }
 
-    BackHandler(enabled = step != AuthFlowStep.LAUNCH) {
-        if (googleSheetOpen) {
-            googleSheetOpen = false
-        } else {
-            when (step) {
-                AuthFlowStep.LOGIN, AuthFlowStep.SIGN_UP -> navigateTo(AuthFlowStep.AUTH_GATE)
-                AuthFlowStep.AUTH_GATE -> navigateTo(AuthFlowStep.WARNING)
-                AuthFlowStep.WARNING -> navigateTo(AuthFlowStep.LAUNCH)
-                AuthFlowStep.LAUNCH -> Unit
-            }
+    BackHandler(enabled = step != AuthFlowStep.LAUNCH || googleSheetOpen || forgotPasswordOpen) {
+        when {
+            googleSheetOpen -> googleSheetOpen = false
+            forgotPasswordOpen -> forgotPasswordOpen = false
+            step == AuthFlowStep.LOGIN || step == AuthFlowStep.SIGN_UP -> navigateTo(AuthFlowStep.AUTH_GATE)
+            step == AuthFlowStep.AUTH_GATE -> navigateTo(AuthFlowStep.WARNING)
+            step == AuthFlowStep.WARNING -> navigateTo(AuthFlowStep.LAUNCH)
         }
     }
 
     val idleTransition = rememberInfiniteTransition(label = "logoIdleBreath")
-    val idleGlow by idleTransition.animateFloat(
+    val idleGlowState = idleTransition.animateFloat(
         initialValue = 0.88f,
         targetValue = 1.08f,
         animationSpec = infiniteRepeatable(
@@ -221,12 +245,11 @@ fun KamalOnboardingExperience(
         label = "idleGlowScale",
     )
 
-    // Smooth background darkness & ambient corner glow transitions
     val returningToGateFromAuth =
         step == AuthFlowStep.AUTH_GATE &&
             (previousStep == AuthFlowStep.LOGIN || previousStep == AuthFlowStep.SIGN_UP)
 
-    val blackScrimAlpha by animateFloatAsState(
+    val blackScrimAlphaState = animateFloatAsState(
         targetValue = when (step) {
             AuthFlowStep.LAUNCH -> 0.20f
             AuthFlowStep.WARNING -> 1.0f
@@ -237,29 +260,31 @@ fun KamalOnboardingExperience(
             step == AuthFlowStep.WARNING -> tween(durationMillis = 950, easing = FastOutSlowInEasing)
             returningToGateFromAuth -> tween(durationMillis = 360, easing = FastOutSlowInEasing)
             step == AuthFlowStep.AUTH_GATE -> tween(durationMillis = 780, easing = FastOutSlowInEasing)
-            else -> tween(durationMillis = 520, easing = FastOutSlowInEasing)
+            else -> tween(durationMillis = 500, easing = FastOutSlowInEasing)
         },
         label = "blackScrimAlpha",
     )
 
-    val cornerGlowAlpha by animateFloatAsState(
+    val cornerGlowAlphaState = animateFloatAsState(
         targetValue = if (step == AuthFlowStep.LOGIN || step == AuthFlowStep.SIGN_UP) 1f else 0f,
         animationSpec = tween(
-            durationMillis = if (returningToGateFromAuth) 260 else 580,
+            durationMillis = if (returningToGateFromAuth) 260 else 560,
             easing = FastOutSlowInEasing,
         ),
         label = "cornerGlowAlpha",
     )
 
-    val centerAuraAlpha by animateFloatAsState(
+    val centerAuraAlphaState = animateFloatAsState(
         targetValue = when (step) {
             AuthFlowStep.LAUNCH, AuthFlowStep.AUTH_GATE -> 1f
             AuthFlowStep.WARNING -> 0.12f
             AuthFlowStep.LOGIN, AuthFlowStep.SIGN_UP -> 0f
         },
-        animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
         label = "centerAuraVisibility",
     )
+
+    val isAuthForm = step == AuthFlowStep.LOGIN || step == AuthFlowStep.SIGN_UP
 
     BoxWithConstraints(
         modifier = modifier
@@ -274,38 +299,37 @@ fun KamalOnboardingExperience(
         // 1. Continuous looping lavender video backdrop
         LoopingLavenderBackground(modifier = Modifier.fillMaxSize())
 
-        // 2. Smooth darkness veil (fades slowly to black on Warning, returns on Auth Gate, deepens on Login/SignUp)
+        // 2. Smooth darkness veil read strictly in draw phase (0 recompositions per frame)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = blackScrimAlpha)),
+                .drawBehind {
+                    drawRect(Color.Black, alpha = blackScrimAlphaState.value)
+                },
         )
 
-        // 3. Soft upper-left ambient lavender glow for Login & Sign Up (Image 3 dark obsidian aesthetic)
-        if (cornerGlowAlpha > 0.01f) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = cornerGlowAlpha },
-            ) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0x527C5CE0),
-                            Color(0x224C2F96),
-                            Color.Transparent,
-                        ),
-                        center = Offset(size.width * 0.16f, size.height * 0.06f),
-                        radius = size.maxDimension * 0.56f,
+        // 3. Always-composed ambient lavender corner glow read in graphicsLayer (0 recompositions)
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = cornerGlowAlphaState.value },
+        ) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0x527C5CE0),
+                        Color(0x224C2F96),
+                        Color.Transparent,
                     ),
                     center = Offset(size.width * 0.16f, size.height * 0.06f),
                     radius = size.maxDimension * 0.56f,
-                )
-            }
+                ),
+                center = Offset(size.width * 0.16f, size.height * 0.06f),
+                radius = size.maxDimension * 0.56f,
+            )
         }
 
-        // 4. Persistent Kamal Logo (never fades out after formation — smoothly moves & scales)
-        val isAuthForm = step == AuthFlowStep.LOGIN || step == AuthFlowStep.SIGN_UP
+        // 4. Persistent Kamal Logo (never fades out — glides & scales smoothly)
         val targetLogoOffsetY = when (step) {
             AuthFlowStep.LAUNCH -> 0.dp
             AuthFlowStep.WARNING -> (-52).dp
@@ -314,14 +338,14 @@ fun KamalOnboardingExperience(
         }
         val targetLogoScale = if (isAuthForm) 0.38f else 1.0f
 
-        val logoPositionY by animateDpAsState(
+        val logoPositionYState = animateDpAsState(
             targetValue = targetLogoOffsetY,
-            animationSpec = spring(dampingRatio = 0.85f, stiffness = 270f),
+            animationSpec = spring(dampingRatio = 0.86f, stiffness = 280f),
             label = "persistentLogoY",
         )
-        val logoStateScale by animateFloatAsState(
+        val logoStateScaleState = animateFloatAsState(
             targetValue = targetLogoScale,
-            animationSpec = spring(dampingRatio = 0.85f, stiffness = 270f),
+            animationSpec = spring(dampingRatio = 0.86f, stiffness = 280f),
             label = "persistentLogoScale",
         )
 
@@ -329,49 +353,47 @@ fun KamalOnboardingExperience(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
-            // Luminous emergence halo behind centered logo
-            if (centerAuraAlpha > 0.01f) {
-                Canvas(
-                    modifier = Modifier
-                        .size(340.dp)
-                        .graphicsLayer {
-                            translationY = logoPositionY.toPx()
-                            val s = auraScale.value * (if (showStartButton) idleGlow else 1f)
-                            scaleX = s
-                            scaleY = s
-                            alpha = auraAlpha.value * centerAuraAlpha
-                        },
-                ) {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color(0x88C4B5FD),
-                                Color(0x338B5CF6),
-                                Color.Transparent,
-                            ),
-                            center = Offset(size.width / 2f, size.height / 2f),
-                            radius = size.minDimension / 2f,
+            // Luminous emergence halo behind centered logo (always composed, layer-only alpha)
+            Canvas(
+                modifier = Modifier
+                    .size(340.dp)
+                    .graphicsLayer {
+                        translationY = logoPositionYState.value.toPx()
+                        val s = auraScale.value * (if (showStartButton) idleGlowState.value else 1f)
+                        scaleX = s
+                        scaleY = s
+                        alpha = auraAlpha.value * centerAuraAlphaState.value
+                    },
+            ) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0x88C4B5FD),
+                            Color(0x338B5CF6),
+                            Color.Transparent,
                         ),
-                    )
-                }
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        radius = size.minDimension / 2f,
+                    ),
+                )
             }
 
-            val blurDp = (logoBlurProgress.value * 16f).dp
-            val combinedScale = logoFormationScale.value * logoStateScale
-            val logoModifier = Modifier
+            val baseLogoModifier = Modifier
                 .fillMaxWidth(0.68f)
                 .widthIn(max = 300.dp)
                 .graphicsLayer {
+                    val combinedScale = logoFormationScale.value * logoStateScaleState.value
                     alpha = logoAlpha.value
                     scaleX = combinedScale
                     scaleY = combinedScale
-                    translationY = (logoFormationOffsetY.value * density) + logoPositionY.toPx()
+                    translationY = (logoFormationOffsetY.value * density) + logoPositionYState.value.toPx()
                 }
-                .let { base ->
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && blurDp > 0.1.dp) {
-                        base.blur(blurDp)
+                .let { mod ->
+                    if (blurActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val blurDp = (logoBlurProgress.value * 16f).dp
+                        if (blurDp > 0.1.dp) mod.blur(blurDp) else mod
                     } else {
-                        base
+                        mod
                     }
                 }
 
@@ -379,21 +401,57 @@ fun KamalOnboardingExperience(
                 painter = painterResource(id = R.drawable.kamal_lavender),
                 contentDescription = "Kamal",
                 contentScale = ContentScale.FillWidth,
-                modifier = logoModifier,
+                modifier = baseLogoModifier,
             )
         }
 
-        // 5. Stage-specific interactive foreground controls
+        // 5. Persistent Top Back Button for Login & Sign Up (never fades out when switching Login <-> Sign Up)
+        AnimatedVisibility(
+            visible = isAuthForm,
+            enter = fadeIn(tween(260, delayMillis = 120)),
+            exit = fadeOut(tween(180)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 24.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(68.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                IconButton(
+                    onClick = { navigateTo(AuthFlowStep.AUTH_GATE) },
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF151024))
+                        .border(1.dp, Color(0xFF2D2448), RoundedCornerShape(12.dp)),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+            }
+        }
+
+        // 6. Stage-specific interactive foreground controls
         AnimatedContent(
             targetState = step,
             transitionSpec = {
                 val quickReturn = targetState == AuthFlowStep.AUTH_GATE &&
                     (initialState == AuthFlowStep.LOGIN || initialState == AuthFlowStep.SIGN_UP)
-                if (quickReturn) {
-                    fadeIn(tween(340, delayMillis = 100, easing = FastOutSlowInEasing)) togetherWith
+                val switchAuthMode = (initialState == AuthFlowStep.LOGIN && targetState == AuthFlowStep.SIGN_UP) ||
+                    (initialState == AuthFlowStep.SIGN_UP && targetState == AuthFlowStep.LOGIN)
+                when {
+                    switchAuthMode -> fadeIn(tween(240, delayMillis = 80)) togetherWith fadeOut(tween(160))
+                    quickReturn -> fadeIn(tween(340, delayMillis = 100, easing = FastOutSlowInEasing)) togetherWith
                         fadeOut(tween(200, easing = FastOutSlowInEasing))
-                } else {
-                    fadeIn(tween(420, delayMillis = 180, easing = FastOutSlowInEasing)) togetherWith
+                    else -> fadeIn(tween(420, delayMillis = 180, easing = FastOutSlowInEasing)) togetherWith
                         fadeOut(tween(240, easing = FastOutSlowInEasing))
                 }
             },
@@ -416,45 +474,101 @@ fun KamalOnboardingExperience(
                     onLogInClick = { navigateTo(AuthFlowStep.LOGIN) },
                 )
 
-                AuthFlowStep.LOGIN -> AuthFormScreen(
-                    isSignUp = false,
-                    initialName = initialName,
-                    onBack = { navigateTo(AuthFlowStep.AUTH_GATE) },
-                    onSwitchMode = { navigateTo(AuthFlowStep.SIGN_UP) },
-                    onGoogleClick = { googleSheetOpen = true },
-                    onFormSubmit = { submittedName ->
-                        if (submittedName.isNotBlank()) onProfileSubmit(submittedName)
-                        onFinish()
-                    },
-                )
-
-                AuthFlowStep.SIGN_UP -> AuthFormScreen(
-                    isSignUp = true,
-                    initialName = initialName,
-                    onBack = { navigateTo(AuthFlowStep.AUTH_GATE) },
-                    onSwitchMode = { navigateTo(AuthFlowStep.LOGIN) },
-                    onGoogleClick = { googleSheetOpen = true },
-                    onFormSubmit = { submittedName ->
-                        if (submittedName.isNotBlank()) onProfileSubmit(submittedName)
-                        onFinish()
-                    },
-                )
+                AuthFlowStep.LOGIN, AuthFlowStep.SIGN_UP -> {
+                    val isSignUp = currentStep == AuthFlowStep.SIGN_UP
+                    AuthFormBody(
+                        isSignUp = isSignUp,
+                        name = formName,
+                        onNameChange = { formName = it; authError = null },
+                        email = formEmail,
+                        onEmailChange = { formEmail = it; authError = null },
+                        password = formPassword,
+                        onPasswordChange = { formPassword = it; authError = null },
+                        confirmPassword = formConfirmPassword,
+                        onConfirmPasswordChange = { formConfirmPassword = it; authError = null },
+                        acceptedTerms = acceptedTerms,
+                        onToggleTerms = { acceptedTerms = !acceptedTerms; authError = null },
+                        rememberMe = rememberMe,
+                        onToggleRememberMe = { rememberMe = !rememberMe },
+                        errorMessage = authError,
+                        onForgotPassword = { forgotPasswordOpen = true },
+                        onSwitchMode = {
+                            navigateTo(if (isSignUp) AuthFlowStep.LOGIN else AuthFlowStep.SIGN_UP)
+                        },
+                        onGoogleButtonPositioned = { googleButtonBounds = it },
+                        onGoogleClick = {
+                            focusManager.clearFocus()
+                            googleSheetOpen = true
+                        },
+                        onSubmit = {
+                            focusManager.clearFocus()
+                            if (isSignUp) {
+                                if (formPassword != formConfirmPassword) {
+                                    authError = "Passwords do not match."
+                                    return@AuthFormBody
+                                }
+                                if (!acceptedTerms) {
+                                    authError = "Please accept the Terms of Use & Privacy Policy."
+                                    return@AuthFormBody
+                                }
+                                when (val res = KamalLocalAuth.signUp(context, formName, formEmail, formPassword)) {
+                                    is KamalAuthResult.Error -> authError = res.message
+                                    is KamalAuthResult.Success -> {
+                                        authError = null
+                                        onProfileSubmit(res.account.displayName)
+                                        KamalWelcomeMailer.sendWelcomeOnSignUp(
+                                            email = res.account.email,
+                                            displayName = res.account.displayName,
+                                        )
+                                        onFinish()
+                                    }
+                                }
+                            } else {
+                                when (val res = KamalLocalAuth.logIn(context, formEmail, formPassword, rememberMe)) {
+                                    is KamalAuthResult.Error -> authError = res.message
+                                    is KamalAuthResult.Success -> {
+                                        authError = null
+                                        onProfileSubmit(res.account.displayName)
+                                        KamalWelcomeMailer.sendWelcomeBackOnLogin(
+                                            email = res.account.email,
+                                            displayName = res.account.displayName,
+                                        )
+                                        onFinish()
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
             }
         }
 
-        // 6. Integrated Kamal-themed Google Sign-In overlay
-        AnimatedVisibility(
+        // 7. iPhone app-launch & close hero morphing modal for Google Sign-In
+        IphoneStyleGoogleAuthOverlay(
             visible = googleSheetOpen,
-            enter = fadeIn(tween(280)) + slideInVertically(tween(360, easing = SmoothEase)) { it / 8 },
-            exit = fadeOut(tween(220)) + slideOutVertically(tween(260)) { it / 8 },
+            originBounds = googleButtonBounds,
+            onClose = { googleSheetOpen = false },
+            onGoogleSessionCaptured = onGoogleSessionCaptured,
+            onFinish = {
+                googleSheetOpen = false
+                onFinish()
+            },
+        )
+
+        // 8. Forgot Password modal wired to KamalLocalAuth
+        AnimatedVisibility(
+            visible = forgotPasswordOpen,
+            enter = fadeIn(tween(220)),
+            exit = fadeOut(tween(180)),
             modifier = Modifier.fillMaxSize(),
         ) {
-            IntegratedGoogleAuthModal(
-                onClose = { googleSheetOpen = false },
-                onGoogleSessionCaptured = onGoogleSessionCaptured,
-                onFinish = {
-                    googleSheetOpen = false
-                    onFinish()
+            ForgotPasswordModal(
+                initialEmail = formEmail,
+                onDismiss = { forgotPasswordOpen = false },
+                onResetSuccess = { updatedEmail ->
+                    formEmail = updatedEmail
+                    formPassword = ""
+                    forgotPasswordOpen = false
                 },
             )
         }
@@ -500,7 +614,6 @@ private fun WarningStepContent(
             .navigationBarsPadding()
             .padding(horizontal = 32.dp),
     ) {
-        // Positioned neatly under the centered Kamal logo
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
@@ -590,7 +703,6 @@ private fun AuthGateContent(
             .navigationBarsPadding()
             .padding(horizontal = 24.dp),
     ) {
-        // Small "Listen offline" pill at the top
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -619,7 +731,6 @@ private fun AuthGateContent(
             )
         }
 
-        // Log In & Sign Up buttons anchored cleanly at the bottom
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -672,143 +783,620 @@ private fun AuthGateContent(
 }
 
 /**
- * Login & Sign Up screen styled after the dark obsidian aesthetic (Image 3)
- * adapted to Kamal's lavender palette. The persistent top-center Kamal logo
- * sits in the header row next to the back button.
+ * Vertically centered Log In / Sign Up form body (below the persistent top bar)
+ * with a clean developer notice footer pinned at the bottom.
  */
 @Composable
-private fun AuthFormScreen(
+private fun AuthFormBody(
     isSignUp: Boolean,
-    initialName: String,
-    onBack: () -> Unit,
+    name: String,
+    onNameChange: (String) -> Unit,
+    email: String,
+    onEmailChange: (String) -> Unit,
+    password: String,
+    onPasswordChange: (String) -> Unit,
+    confirmPassword: String,
+    onConfirmPasswordChange: (String) -> Unit,
+    acceptedTerms: Boolean,
+    onToggleTerms: () -> Unit,
+    rememberMe: Boolean,
+    onToggleRememberMe: () -> Unit,
+    errorMessage: String?,
+    onForgotPassword: () -> Unit,
     onSwitchMode: () -> Unit,
+    onGoogleButtonPositioned: (Rect) -> Unit,
     onGoogleClick: () -> Unit,
-    onFormSubmit: (name: String) -> Unit,
+    onSubmit: () -> Unit,
 ) {
-    var name by rememberSaveable { mutableStateOf(initialName) }
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
-    var confirmPassword by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var confirmPasswordVisible by rememberSaveable { mutableStateOf(false) }
-    var acceptedTerms by rememberSaveable { mutableStateOf(false) }
-    var rememberMe by rememberSaveable { mutableStateOf(true) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    val focusManager = LocalFocusManager.current
-
-    fun attemptSubmit() {
-        focusManager.clearFocus()
-        if (isSignUp) {
-            when {
-                name.isBlank() -> errorMessage = "Please enter your name."
-                email.isBlank() -> errorMessage = "Please enter your email."
-                password.length < 6 -> errorMessage = "Password must be at least 6 characters."
-                password != confirmPassword -> errorMessage = "Passwords do not match."
-                !acceptedTerms -> errorMessage = "Please accept the Terms of Use & Privacy Policy."
-                else -> {
-                    errorMessage = null
-                    onFormSubmit(name.trim())
-                }
-            }
-        } else {
-            when {
-                email.isBlank() -> errorMessage = "Please enter your email."
-                password.isBlank() -> errorMessage = "Please enter your password."
-                else -> {
-                    errorMessage = null
-                    val derivedName = name.ifBlank { email.substringBefore("@").trim() }
-                    onFormSubmit(derivedName)
-                }
-            }
-        }
-    }
-
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
-            .padding(horizontal = 24.dp),
+            .padding(top = 68.dp, start = 24.dp, end = 24.dp),
     ) {
-        // Top row: Back button aligned horizontally with the persistent top-center logo
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(68.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF151024))
-                    .border(1.dp, Color(0xFF2D2448), RoundedCornerShape(12.dp)),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back",
-                    tint = Color.White,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
-        }
+        val minContentHeight = maxHeight
 
         Column(
             modifier = Modifier
-                .weight(1f)
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
         ) {
-            Spacer(modifier = Modifier.height(14.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = minContentHeight),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Spacer(modifier = Modifier.height(8.dp))
 
-            Text(
-                text = if (isSignUp) "Create Your Account" else "Welcome Back!",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.4).sp,
-                ),
-                color = Color.White,
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = if (isSignUp) "Create Your Account" else "Welcome Back!",
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.4).sp,
+                        ),
+                        color = Color.White,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (isSignUp) {
+                            "Create your Kamal profile to save your sessions and get started."
+                        } else {
+                            "Log in with your Kamal email and password to continue."
+                        },
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
+                        color = Color(0xFFA298BE),
+                    )
+
+                    Spacer(modifier = Modifier.height(22.dp))
+
+                    if (isSignUp) {
+                        KamalAuthInputField(
+                            value = name,
+                            onValueChange = { onNameChange(it.take(36)) },
+                            placeholder = "Your Name",
+                            leadingIcon = Icons.Rounded.Person,
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Words,
+                                imeAction = ImeAction.Next,
+                            ),
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+
+                    KamalAuthInputField(
+                        value = email,
+                        onValueChange = onEmailChange,
+                        placeholder = "Your Email",
+                        leadingIcon = Icons.Rounded.Email,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Next,
+                        ),
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    KamalAuthInputField(
+                        value = password,
+                        onValueChange = onPasswordChange,
+                        placeholder = "Your Password",
+                        leadingIcon = Icons.Rounded.Lock,
+                        isPassword = true,
+                        passwordVisible = passwordVisible,
+                        onTogglePassword = { passwordVisible = !passwordVisible },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = if (isSignUp) ImeAction.Next else ImeAction.Done,
+                        ),
+                        onDone = { if (!isSignUp) onSubmit() },
+                    )
+
+                    if (isSignUp) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        KamalAuthInputField(
+                            value = confirmPassword,
+                            onValueChange = onConfirmPasswordChange,
+                            placeholder = "Confirm Password",
+                            leadingIcon = Icons.Rounded.Lock,
+                            isPassword = true,
+                            passwordVisible = confirmPasswordVisible,
+                            onTogglePassword = { confirmPasswordVisible = !confirmPasswordVisible },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done,
+                            ),
+                            onDone = onSubmit,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    if (isSignUp) {
+                        KamalCheckboxRow(
+                            checked = acceptedTerms,
+                            onToggle = onToggleTerms,
+                            label = buildAnnotatedString {
+                                append("I accept the ")
+                                withStyle(SpanStyle(color = Color(0xFFC4B5FD), fontWeight = FontWeight.Medium)) {
+                                    append("Terms of Use")
+                                }
+                                append(" & ")
+                                withStyle(SpanStyle(color = Color(0xFFC4B5FD), fontWeight = FontWeight.Medium)) {
+                                    append("Privacy Policy")
+                                }
+                            },
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            KamalCheckboxRow(
+                                checked = rememberMe,
+                                onToggle = onToggleRememberMe,
+                                label = buildAnnotatedString { append("Remember Me") },
+                            )
+                            Text(
+                                text = "Forgot Password?",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = Color(0xFFC4B5FD),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(onClick = onForgotPassword)
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+
+                    if (errorMessage != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = errorMessage,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
+                            color = Color(0xFFFCA5A5),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    Button(
+                        onClick = onSubmit,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFC4B5FD),
+                            contentColor = Color(0xFF110A22),
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp),
+                    ) {
+                        Text(
+                            text = if (isSignUp) "Sign Up" else "Log In",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = Color(0xFF282040))
+                        Text(
+                            text = "or",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
+                            color = Color(0xFF8C82A8),
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                        )
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = Color(0xFF282040))
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .onGloballyPositioned { coords ->
+                                    onGoogleButtonPositioned(coords.boundsInRoot())
+                                }
+                                .clip(CircleShape)
+                                .background(Color(0xFF151024))
+                                .border(1.dp, Color(0xFF332854), CircleShape)
+                                .clickable(onClick = onGoogleClick)
+                                .padding(horizontal = 22.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Image(
+                                painter = org.jetbrains.compose.resources.painterResource(Res.drawable.ic_google_g),
+                                contentDescription = "Google Sign-In",
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "Continue with Google",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = Color.White,
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (isSignUp) "Already have an account? " else "Don't have an account yet? ",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                            color = Color(0xFF9F96B8),
+                        )
+                        Text(
+                            text = if (isSignUp) "Log In" else "Sign Up",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = Color(0xFFC4B5FD),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(onClick = onSwitchMode)
+                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+
+                // Subtle developer notice footer below the centered form
+                Text(
+                    text = "Kamal · Under active development. Bypassing provider restrictions is strictly prohibited.",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                    ),
+                    color = Color(0xFF6B6287),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 18.dp, bottom = 14.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * iPhone app-launch & close style Google Sign-In modal:
+ * expands from [originBounds] with spring scale, translation, and corner-radius
+ * morphing, and defers WebView inflation until the spring is nearly settled so
+ * the motion stays locked at 60/120fps.
+ */
+@Composable
+private fun IphoneStyleGoogleAuthOverlay(
+    visible: Boolean,
+    originBounds: Rect?,
+    onClose: () -> Unit,
+    onGoogleSessionCaptured: (CapturedSession, onResult: (Boolean) -> Unit) -> Unit,
+    onFinish: () -> Unit,
+) {
+    val expandProgress = remember { Animatable(0f) }
+    var keepComposed by remember { mutableStateOf(false) }
+    var mountWebView by remember { mutableStateOf(false) }
+
+    LaunchedEffect(visible) {
+        if (visible) {
+            keepComposed = true
+            mountWebView = false
+            launch {
+                delay(200L)
+                if (visible) mountWebView = true
+            }
+            expandProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.87f, stiffness = 350f),
             )
+        } else {
+            mountWebView = false
+            expandProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = 0.92f, stiffness = 430f),
+            )
+            keepComposed = false
+        }
+    }
+
+    if (!keepComposed) return
+
+    var captureRequest by remember { mutableIntStateOf(0) }
+    var pageReady by remember { mutableStateOf(false) }
+    var verifying by remember { mutableStateOf(false) }
+    var captureFailed by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(Color(0xFF040308), alpha = expandProgress.value * 0.84f)
+            },
+    ) {
+        val rootWidthPx = with(density) { maxWidth.toPx() }
+        val rootHeightPx = with(density) { maxHeight.toPx() }
+
+        val cardCorner = lerp(36.dp, 24.dp, expandProgress.value.coerceIn(0f, 1f))
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .graphicsLayer {
+                    val p = expandProgress.value.coerceIn(0f, 1.05f)
+                    val origin = originBounds
+                    val startScale = if (origin != null && rootWidthPx > 0f) {
+                        (origin.width / rootWidthPx).coerceIn(0.20f, 0.72f)
+                    } else {
+                        0.26f
+                    }
+                    val startTx = if (origin != null) origin.center.x - (rootWidthPx / 2f) else 0f
+                    val startTy = if (origin != null) origin.center.y - (rootHeightPx / 2f) else rootHeightPx * 0.25f
+
+                    val s = startScale + (1f - startScale) * p
+                    scaleX = s
+                    scaleY = s
+                    translationX = startTx * (1f - p)
+                    translationY = startTy * (1f - p)
+                    alpha = (p / 0.30f).coerceIn(0f, 1f)
+                }
+                .clip(RoundedCornerShape(cardCorner))
+                .background(Color(0xFF0E091B))
+                .border(1.dp, Color(0xFF332854), RoundedCornerShape(cardCorner)),
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF140E26))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF231942)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = Color(0xFFC4B5FD),
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Google Sign-In",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = Color.White,
+                        )
+                        Text(
+                            text = if (pageReady) "Account ready — tap Confirm to finish" else "Link your YouTube Music account",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+                            color = if (pageReady) Color(0xFFC4B5FD) else Color(0xFF9F96B8),
+                        )
+                    }
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier.size(34.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Close",
+                            tint = Color(0xFFD5CEE8),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = Color(0x28C4B5FD))
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (!mountWebView) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(28.dp),
+                            strokeWidth = 2.5.dp,
+                            color = Color(0xFFC4B5FD),
+                        )
+                    } else {
+                        YtMusicLoginScreen(
+                            mode = WebSessionMode.SIGN_IN,
+                            captureRequest = captureRequest,
+                            onPageReady = { ready ->
+                                pageReady = ready
+                                if (ready) captureFailed = false
+                            },
+                            onCaptureUnavailable = {
+                                verifying = false
+                                captureFailed = true
+                            },
+                            onCaptured = { session ->
+                                onGoogleSessionCaptured(session) { accepted ->
+                                    verifying = false
+                                    if (accepted) {
+                                        onFinish()
+                                    } else {
+                                        captureFailed = true
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = pageReady || captureFailed || verifying,
+                    enter = fadeIn(tween(240)) + slideInVertically(tween(260, easing = SmoothEase)) { it / 2 },
+                    exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { it / 2 },
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF140E26))
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        if (captureFailed) {
+                            Text(
+                                text = "Finish selecting your YouTube Music account above, then tap Confirm.",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
+                                color = Color(0xFFFCA5A5),
+                                modifier = Modifier.padding(bottom = 8.dp),
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                if (!verifying) {
+                                    captureFailed = false
+                                    verifying = true
+                                    captureRequest++
+                                }
+                            },
+                            enabled = !verifying,
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFEDE9FE),
+                                contentColor = Color(0xFF130B24),
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                        ) {
+                            if (verifying) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Color(0xFF130B24),
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text("Connecting account...")
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Confirm & Finish",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ForgotPasswordModal(
+    initialEmail: String,
+    onDismiss: () -> Unit,
+    onResetSuccess: (email: String) -> Unit,
+) {
+    val context = LocalContext.current
+    var email by rememberSaveable { mutableStateOf(initialEmail) }
+    var newPassword by rememberSaveable { mutableStateOf("") }
+    var showPassword by rememberSaveable { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xC805030B))
+            .imePadding()
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 380.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xFF130D24))
+                .border(1.dp, Color(0xFF332854), RoundedCornerShape(24.dp))
+                .padding(22.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "Reset Password",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = Color.White,
+                )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close",
+                        tint = Color(0xFFB5ACCF),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = if (isSignUp) {
-                    "Set up your Kamal profile and tune your listening space."
-                } else {
-                    "Log back in to continue listening on Kamal."
-                },
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
+                text = "Enter your registered Kamal email and choose a new password.",
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                 color = Color(0xFFA298BE),
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            if (isSignUp) {
-                KamalAuthInputField(
-                    value = name,
-                    onValueChange = {
-                        name = it.take(36)
-                        errorMessage = null
-                    },
-                    placeholder = "Your Name",
-                    leadingIcon = Icons.Rounded.Person,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Next,
-                    ),
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-            }
+            Spacer(modifier = Modifier.height(18.dp))
 
             KamalAuthInputField(
                 value = email,
-                onValueChange = {
-                    email = it
-                    errorMessage = null
-                },
-                placeholder = "Your Email",
+                onValueChange = { email = it; error = null },
+                placeholder = "Registered Email",
                 leadingIcon = Icons.Rounded.Email,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Email,
@@ -819,103 +1407,37 @@ private fun AuthFormScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             KamalAuthInputField(
-                value = password,
-                onValueChange = {
-                    password = it
-                    errorMessage = null
-                },
-                placeholder = "Your Password",
+                value = newPassword,
+                onValueChange = { newPassword = it; error = null },
+                placeholder = "New Password (6+ chars)",
                 leadingIcon = Icons.Rounded.Lock,
                 isPassword = true,
-                passwordVisible = passwordVisible,
-                onTogglePassword = { passwordVisible = !passwordVisible },
+                passwordVisible = showPassword,
+                onTogglePassword = { showPassword = !showPassword },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Password,
-                    imeAction = if (isSignUp) ImeAction.Next else ImeAction.Done,
+                    imeAction = ImeAction.Done,
                 ),
-                onDone = { if (!isSignUp) attemptSubmit() },
             )
 
-            if (isSignUp) {
-                Spacer(modifier = Modifier.height(12.dp))
-                KamalAuthInputField(
-                    value = confirmPassword,
-                    onValueChange = {
-                        confirmPassword = it
-                        errorMessage = null
-                    },
-                    placeholder = "Confirm Password",
-                    leadingIcon = Icons.Rounded.Lock,
-                    isPassword = true,
-                    passwordVisible = confirmPasswordVisible,
-                    onTogglePassword = { confirmPasswordVisible = !confirmPasswordVisible },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done,
-                    ),
-                    onDone = { attemptSubmit() },
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (isSignUp) {
-                KamalCheckboxRow(
-                    checked = acceptedTerms,
-                    onToggle = {
-                        acceptedTerms = !acceptedTerms
-                        errorMessage = null
-                    },
-                    label = buildAnnotatedString {
-                        append("I accept the ")
-                        withStyle(SpanStyle(color = Color(0xFFC4B5FD), fontWeight = FontWeight.Medium)) {
-                            append("Terms of Use")
-                        }
-                        append(" & ")
-                        withStyle(SpanStyle(color = Color(0xFFC4B5FD), fontWeight = FontWeight.Medium)) {
-                            append("Privacy Policy")
-                        }
-                    },
-                )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    KamalCheckboxRow(
-                        checked = rememberMe,
-                        onToggle = { rememberMe = !rememberMe },
-                        label = buildAnnotatedString { append("Remember Me") },
-                    )
-                    Text(
-                        text = "Use Google instead",
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                        color = Color(0xFFC4B5FD),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onGoogleClick)
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                    )
-                }
-            }
-
-            if (errorMessage != null) {
-                Spacer(modifier = Modifier.height(12.dp))
+            if (error != null) {
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = errorMessage.orEmpty(),
+                    text = error.orEmpty(),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
                     color = Color(0xFFFCA5A5),
                 )
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             Button(
-                onClick = { attemptSubmit() },
+                onClick = {
+                    when (val res = KamalLocalAuth.resetPassword(context, email, newPassword)) {
+                        is KamalAuthResult.Error -> error = res.message
+                        is KamalAuthResult.Success -> onResetSuccess(res.account.email)
+                    }
+                },
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFFC4B5FD),
@@ -923,93 +1445,11 @@ private fun AuthFormScreen(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp),
+                    .height(48.dp),
             ) {
                 Text(
-                    text = if (isSignUp) "Sign Up" else "Log In",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-
-            // Clean "or" divider
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                HorizontalDivider(modifier = Modifier.weight(1f), color = Color(0xFF282040))
-                Text(
-                    text = "or",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
-                    color = Color(0xFF8C82A8),
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                )
-                HorizontalDivider(modifier = Modifier.weight(1f), color = Color(0xFF282040))
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            // Minimal circular Google Sign-In action (Image 3 style, wired to YouTube Music auth)
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(Color(0xFF151024))
-                        .border(1.dp, Color(0xFF332854), CircleShape)
-                        .clickable(onClick = onGoogleClick)
-                        .padding(horizontal = 22.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Image(
-                        painter = org.jetbrains.compose.resources.painterResource(Res.drawable.ic_google_g),
-                        contentDescription = "Google Sign-In",
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = "Continue with Google",
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                        color = Color.White,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-
-            // Bottom mode switch
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 24.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = if (isSignUp) "Already have an account? " else "Don't have an account yet? ",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                    color = Color(0xFF9F96B8),
-                )
-                Text(
-                    text = if (isSignUp) "Log In" else "Sign Up",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = Color(0xFFC4B5FD),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onSwitchMode)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    text = "Update Password",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 )
             }
         }
@@ -1105,7 +1545,7 @@ private fun KamalAuthInputField(
 private fun KamalCheckboxRow(
     checked: Boolean,
     onToggle: () -> Unit,
-    label: androidx.compose.ui.text.AnnotatedString,
+    label: AnnotatedString,
 ) {
     val boxBg by animateColorAsState(
         targetValue = if (checked) Color(0xFFC4B5FD) else Color.Transparent,
@@ -1152,181 +1592,13 @@ private fun KamalCheckboxRow(
 }
 
 @Composable
-private fun IntegratedGoogleAuthModal(
-    onClose: () -> Unit,
-    onGoogleSessionCaptured: (CapturedSession, onResult: (Boolean) -> Unit) -> Unit,
-    onFinish: () -> Unit,
-) {
-    var captureRequest by remember { mutableIntStateOf(0) }
-    var pageReady by remember { mutableStateOf(false) }
-    var verifying by remember { mutableStateOf(false) }
-    var captureFailed by remember { mutableStateOf(false) }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xCC06040C))
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF0E091B))
-                .border(1.dp, Color(0xFF332854), RoundedCornerShape(24.dp)),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF140E26))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF231942)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = Color(0xFFC4B5FD),
-                        modifier = Modifier.size(15.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Google Sign-In",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = Color.White,
-                    )
-                    Text(
-                        text = if (pageReady) "Account ready — tap Confirm to finish" else "Link your YouTube Music account",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
-                        color = if (pageReady) Color(0xFFC4B5FD) else Color(0xFF9F96B8),
-                    )
-                }
-                IconButton(
-                    onClick = onClose,
-                    modifier = Modifier.size(34.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close",
-                        tint = Color(0xFFD5CEE8),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-
-            HorizontalDivider(color = Color(0x28C4B5FD))
-
-            Box(modifier = Modifier.weight(1f)) {
-                YtMusicLoginScreen(
-                    mode = WebSessionMode.SIGN_IN,
-                    captureRequest = captureRequest,
-                    onPageReady = { ready ->
-                        pageReady = ready
-                        if (ready) captureFailed = false
-                    },
-                    onCaptureUnavailable = {
-                        verifying = false
-                        captureFailed = true
-                    },
-                    onCaptured = { session ->
-                        onGoogleSessionCaptured(session) { accepted ->
-                            verifying = false
-                            if (accepted) {
-                                onFinish()
-                            } else {
-                                captureFailed = true
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-
-            AnimatedVisibility(
-                visible = pageReady || captureFailed || verifying,
-                enter = fadeIn(tween(240)) + slideInVertically(tween(260, easing = SmoothEase)) { it / 2 },
-                exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { it / 2 },
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFF140E26))
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    if (captureFailed) {
-                        Text(
-                            text = "Finish selecting your YouTube Music account above, then tap Confirm.",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.5.sp),
-                            color = Color(0xFFFCA5A5),
-                            modifier = Modifier.padding(bottom = 8.dp),
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            if (!verifying) {
-                                captureFailed = false
-                                verifying = true
-                                captureRequest++
-                            }
-                        },
-                        enabled = !verifying,
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFEDE9FE),
-                            contentColor = Color(0xFF130B24),
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                    ) {
-                        if (verifying) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = Color(0xFF130B24),
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text("Connecting account...")
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Confirm & Finish",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun StartPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
+    val pressScaleState = animateFloatAsState(
         targetValue = if (pressed) 0.95f else 1f,
         animationSpec = spring(stiffness = 600f),
         label = "startButtonScale",
@@ -1347,8 +1619,8 @@ private fun StartPillButton(
         ),
         modifier = modifier
             .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
+                scaleX = pressScaleState.value
+                scaleY = pressScaleState.value
             }
             .border(
                 width = 1.dp,

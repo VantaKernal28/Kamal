@@ -26,10 +26,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.music.bitchord.auth.KamalLocalAuth
 import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.data.listentogether.JamInviteLink
 import com.music.bitchord.data.listentogether.ListenTogether
@@ -106,9 +108,13 @@ private fun KamalApp(
                 },
             )
         } else {
+            val context = LocalContext.current
+            val localAccount = remember(completed) { KamalLocalAuth.activeAccount(context) }
             KamalShellPlaceholder(
-                displayName = ListenTogether.nickname().ifBlank { account?.name.orEmpty() },
-                signedIn = signedIn,
+                displayName = ListenTogether.nickname()
+                    .ifBlank { localAccount?.displayName.orEmpty() }
+                    .ifBlank { account?.name.orEmpty() },
+                signedIn = signedIn || localAccount != null,
                 isPlaying = playerState.isPlaying,
             )
         }
