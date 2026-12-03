@@ -109,3 +109,14 @@ var (
 	PresencePingsPerMinute  = getInt("JAM_PRESENCE_PINGS_PER_MINUTE", 20)
 	PresenceRateLimitMaxIPs = getInt("JAM_PRESENCE_RATE_LIMIT_MAX_IPS", 100000)
 )
+
+// Optional SMTP welcome-mailer configuration (standard Go net/smtp).
+var (
+	SMTPHost          = strings.TrimSpace(os.Getenv("SMTP_HOST"))
+	SMTPPort          = getInt("SMTP_PORT", 587)
+	SMTPUser          = strings.TrimSpace(os.Getenv("SMTP_USER"))
+	SMTPPass          = os.Getenv("SMTP_PASS")
+	SMTPFrom          = strings.TrimSpace(os.Getenv("SMTP_FROM"))
+	MailToken         = strings.TrimSpace(os.Getenv("KAMAL_MAIL_TOKEN"))
+	MailRatePerMinute = getInt("KAMAL_MAIL_RATE_PER_MINUTE", 6)
+)

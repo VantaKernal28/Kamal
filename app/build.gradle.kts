@@ -49,6 +49,11 @@ val kamalEmailWebhookUrl: String = (
         ?: System.getenv("KAMAL_EMAIL_WEBHOOK_URL")
         ?: ""
     ).trim()
+val kamalMailToken: String = (
+    localProps.getProperty("KAMAL_MAIL_TOKEN")
+        ?: System.getenv("KAMAL_MAIL_TOKEN")
+        ?: ""
+    ).trim()
 
 /*
  * Where Listen Together's party server lives. Not a credential — it is a public
@@ -127,6 +132,7 @@ android {
         buildConfigField("String", "RESEND_API_KEY", "\"${resendApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField("String", "RESEND_FROM_EMAIL", "\"${resendFromEmail.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField("String", "KAMAL_EMAIL_WEBHOOK_URL", "\"${kamalEmailWebhookUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "KAMAL_MAIL_TOKEN", "\"${kamalMailToken.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
 
     splits {

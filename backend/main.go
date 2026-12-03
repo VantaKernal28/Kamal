@@ -22,6 +22,7 @@ import (
 	"github.com/KabirSinghBhatia/BitChord/backend/codes"
 	"github.com/KabirSinghBhatia/BitChord/backend/config"
 	"github.com/KabirSinghBhatia/BitChord/backend/hub"
+	"github.com/KabirSinghBhatia/BitChord/backend/mailer"
 	"github.com/KabirSinghBhatia/BitChord/backend/party"
 	"github.com/KabirSinghBhatia/BitChord/backend/presence"
 	"github.com/KabirSinghBhatia/BitChord/backend/protocol"
@@ -36,6 +37,7 @@ var (
 		config.PresenceMaxEntries,
 	)
 	presenceLimiter = newIPRateLimiter(time.Minute, config.PresencePingsPerMinute, config.PresenceRateLimitMaxIPs)
+	mailLimiter     = newIPRateLimiter(time.Minute, config.MailRatePerMinute, config.RateLimitMaxEntries)
 	upgrader = websocket.Upgrader{
 		// Answered only to a browser that offered it with its token (see
 		// parseSocketToken); a native client offers no subprotocol and gets none.
@@ -67,6 +69,9 @@ func main() {
 	mux.HandleFunc("POST /api/presence", handlePresence)
 	mux.HandleFunc("GET /api/stats/live", handleLiveStats)
 	mux.HandleFunc("GET /api/stats/live/badge.svg", handleLiveBadge)
+
+	// Open-source SMTP welcome mailer
+	mux.HandleFunc("POST /api/welcome-email", handleWelcomeEmail)
 
 	// Web invite endpoint
 	mux.HandleFunc("GET /invite/{code}", handleInviteLanding)
@@ -1400,4 +1405,61 @@ func heartbeatPass() {
 			hubInst.DropParty(code)
 		}
 	}
+}
+
+type welcomeEmailRequest struct {
+	To    string `json:"to"`
+	Name  string `json:"name"`
+	Event string `json:"event"`
+	Token string `json:"token,omitempty"`
+}
+
+func handleWelcomeEmail(w http.ResponseWriter, r *http.Request) {
+	ip := clientIP(r)
+	if !mailLimiter.Allow(ip) {
+		jsonError(w, http.StatusTooManyRequests, "rate_limited", "Too many email requests; try again shortly.")
+		return
+	}
+
+	var req welcomeEmailRequest
+	if !decodeJSONBody(w, r, &req) {
+		return
+	}
+
+	cfg := mailer.Config{
+		Host:  config.SMTPHost,
+		Port:  config.SMTPPort,
+		User:  config.SMTPUser,
+		Pass:  config.SMTPPass,
+		From:  config.SMTPFrom,
+		Token: config.MailToken,
+	}
+
+	offeredToken := r.Header.Get("X-Kamal-Mail-Token")
+	if offeredToken == "" {
+		offeredToken = parseBearerToken(r)
+	}
+	if offeredToken == "" {
+		offeredToken = req.Token
+	}
+	if !cfg.Authorize(offeredToken) {
+		jsonError(w, http.StatusUnauthorized, "unauthorized", "Invalid mail token.")
+		return
+	}
+	if !cfg.Enabled() {
+		jsonError(w, http.StatusServiceUnavailable, "mailer_unconfigured", "SMTP environment variables are not configured.")
+		return
+	}
+	if _, err := mailer.ValidateRecipient(req.To); err != nil {
+		jsonError(w, http.StatusBadRequest, "invalid_recipient", err.Error())
+		return
+	}
+
+	if err := mailer.SendWelcomeEmail(cfg, req.To, req.Name, req.Event); err != nil {
+		log.Printf("welcome-email send failed for %q: %v", req.To, err)
+		jsonError(w, http.StatusBadGateway, "smtp_error", "Failed to deliver welcome email.")
+		return
+	}
+
+	jsonResponse(w, http.StatusOK, map[string]bool{"ok": true})
 }

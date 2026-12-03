@@ -16,8 +16,13 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * Dispatches branded Welcome / Welcome Back HTML emails with Kamal's wordmark,
- * under-development & anti-tampering disclaimers, and support contact info when
- * [BuildConfig.KAMAL_EMAIL_WEBHOOK_URL] or [BuildConfig.RESEND_API_KEY] is set.
+ * under-development & anti-tampering disclaimers, and support contact info.
+ *
+ * Free open-source delivery targets supported out of the box:
+ * 1. [BuildConfig.KAMAL_EMAIL_WEBHOOK_URL] -> Kamal's Go SMTP backend (`/api/welcome-email`
+ *    in `backend/mailer`, e.g. Gmail SMTP App Password or Brevo free SMTP on Render) OR
+ *    the free Google Apps Script Gmail relay (`backend/tools/apps_script_mailer.gs`).
+ * 2. [BuildConfig.RESEND_API_KEY] -> optional Resend REST fallback.
  */
 object KamalWelcomeMailer {
 
@@ -34,6 +39,7 @@ object KamalWelcomeMailer {
         val event: String,
         val subject: String,
         val html: String,
+        val token: String = "",
     )
 
     @Serializable
@@ -77,10 +83,15 @@ object KamalWelcomeMailer {
             isSignUp = isSignUp,
         )
         val webhook = BuildConfig.KAMAL_EMAIL_WEBHOOK_URL.trim()
+        val mailToken = BuildConfig.KAMAL_MAIL_TOKEN.trim()
         val resendKey = BuildConfig.RESEND_API_KEY.trim()
 
         if (webhook.isEmpty() && resendKey.isEmpty()) {
-            DebugLog.d(TAG, "Email dispatch skipped for $event ($email): no KAMAL_EMAIL_WEBHOOK_URL or RESEND_API_KEY configured.")
+            DebugLog.d(
+                TAG,
+                "Email dispatch skipped for $event ($email): configure KAMAL_EMAIL_WEBHOOK_URL " +
+                    "(Go SMTP backend or Google Apps Script) or RESEND_API_KEY.",
+            )
             return
         }
 
@@ -94,10 +105,16 @@ object KamalWelcomeMailer {
                             event = event,
                             subject = subject,
                             html = html,
+                            token = mailToken,
                         ),
                     ).toRequestBody(JSON_MEDIA)
                     Request.Builder()
                         .url(webhook)
+                        .apply {
+                            if (mailToken.isNotEmpty()) {
+                                header("X-Kamal-Mail-Token", mailToken)
+                            }
+                        }
                         .post(body)
                         .build()
                 } else {
@@ -115,8 +132,16 @@ object KamalWelcomeMailer {
                         .post(body)
                         .build()
                 }
-                Http.transportClient.newCall(request).execute().use { resp ->
-                    if (!resp.isSuccessful) {
+
+                // Disable automatic POST->GET redirect following for Google Apps Script 302s;
+                // Apps Script executes doPost(e) before returning 302 to googleusercontent.
+                val client = Http.transportClient.newBuilder()
+                    .followRedirects(false)
+                    .build()
+
+                client.newCall(request).execute().use { resp ->
+                    val ok = resp.isSuccessful || (webhook.isNotEmpty() && resp.code in 301..303)
+                    if (!ok) {
                         DebugLog.w(TAG, "Welcome mail HTTP ${resp.code} for $email")
                     } else {
                         DebugLog.d(TAG, "Dispatched '$subject' email to $email")
