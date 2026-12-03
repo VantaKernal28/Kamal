@@ -27,7 +27,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 object KamalWelcomeMailer {
 
     private const val TAG = "KamalMailer"
-    private const val SUPPORT_EMAIL = "miragemaverick28@gmail.com"
+    private const val SUPPORT_EMAIL = "kamalmusic.support@gmail.com"
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
     private val json = Json { encodeDefaults = true }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -133,13 +133,7 @@ object KamalWelcomeMailer {
                         .build()
                 }
 
-                // Disable automatic POST->GET redirect following for Google Apps Script 302s;
-                // Apps Script executes doPost(e) before returning 302 to googleusercontent.
-                val client = Http.transportClient.newBuilder()
-                    .followRedirects(false)
-                    .build()
-
-                client.newCall(request).execute().use { resp ->
+                Http.transportClient.newCall(request).execute().use { resp ->
                     val ok = resp.isSuccessful || (webhook.isNotEmpty() && resp.code in 301..303)
                     if (!ok) {
                         DebugLog.w(TAG, "Welcome mail HTTP ${resp.code} for $email")

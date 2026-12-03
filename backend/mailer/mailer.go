@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-const SupportEmail = "miragemaverick28@gmail.com"
+const SupportEmail = "kamalmusic.support@gmail.com"
 
 type Config struct {
 	Host  string

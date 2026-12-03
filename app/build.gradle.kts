@@ -45,13 +45,13 @@ val resendFromEmail: String = (
         ?: "Kamal <onboarding@resend.dev>"
     ).trim()
 val kamalEmailWebhookUrl: String = (
-    localProps.getProperty("KAMAL_EMAIL_WEBHOOK_URL")
-        ?: System.getenv("KAMAL_EMAIL_WEBHOOK_URL")
-        ?: ""
+    localProps.getProperty("KAMAL_EMAIL_WEBHOOK_URL")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv("KAMAL_EMAIL_WEBHOOK_URL")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: "https://script.google.com/macros/s/AKfycbzSGhIWSmZrV16LMMkTLW8nY3MwnaENJbI5VpwmoUYaCSiAhIgFUvCL92gH427HTZazdQ/exec"
     ).trim()
 val kamalMailToken: String = (
-    localProps.getProperty("KAMAL_MAIL_TOKEN")
-        ?: System.getenv("KAMAL_MAIL_TOKEN")
+    localProps.getProperty("KAMAL_MAIL_TOKEN")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv("KAMAL_MAIL_TOKEN")?.trim()?.takeIf { it.isNotEmpty() }
         ?: ""
     ).trim()
 
